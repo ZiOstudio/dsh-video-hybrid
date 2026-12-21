@@ -2,7 +2,7 @@
 
 把 **DSH + ChatCut Desktop** 接成一套能直接用的免费剪辑流程：DSH 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、自动验收和归档；ChatCut 负责真正的画面/字幕样式/音乐包装，并由 Desktop **本地导出**（默认 1080p 无水印）。**不买 ChatCut 积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
-> 当前版本 **v1.0.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.0.1**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 ---
 
@@ -31,9 +31,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 | CPU | **4 核以上常见 x64 CPU** | 不要求独立显卡 |
 | 内存 | **16GB** | **8GB 仅试验性**，能试但不保证流畅；<8GB 判不适合 |
 | 硬盘 | 安装盘至少 **10GB 空余** | 模型+运行时约 2.3GB；素材、工作目录、成片另需空间 |
-| 显卡 | **不要求** | 有可用独显（约 4GB 以上显存）更快；没有/不支持就自动走 CPU，听写慢但能跑 |
+| 显卡 | **不要求、不限品牌** | NVIDIA / AMD / Intel 通用（DirectML + Vulkan 通用接口，**不装 CUDA**）；约 4GB 以上显存更快，没有/不支持就自动走 CPU，听写慢但能跑 |
 
-听写是本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（int4 量化）。CPU 模式可用，只是慢：上游文档实测 50 秒音频约 19.6 秒（RTX 5050 笔记本走显卡约 2.6 秒）。  
+听写是本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（int4 量化）。CPU 模式可用，只是慢：上游文档实测 50 秒音频约 19.6 秒（RTX 5050 笔记本走显卡约 2.6 秒）。显卡不分品牌：**安装器不装显卡专属 SDK**，统一走通用 DirectML/Vulkan；`auto` 会依次尝试 `DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`，因此 NVIDIA、AMD、Intel 或老电脑都不用手动选驱动。  
 **v1.0 不包含云端听写**：不用注册云账号、不用买 API、不把声音上传给第三方。
 
 ---
@@ -72,6 +72,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
   -Workspace "D:\MyVideos\剪辑" `
   -ArchiveRoot "E:\MyVideoArchive"
 ```
+
+若想强制听写方式，可加 `-QwenDevice auto|cpu|gpu`（默认 `auto`）。`cpu` 适合显卡驱动不稳或想稳定跑慢一点；`gpu` 只尝试显卡加速，不会自动退回 CPU。以后也可以改 `config.json` 里的 `qwenDevice`。
 
 安装器最后自动运行 `doctor.mjs`。`doctor` 全绿才算装好；如果只差 ChatCut 登录，先打开 ChatCut 登录一次，再运行：
 
@@ -146,6 +148,7 @@ LICENSE                     MIT（本套件原创代码；第三方保留各自�
 
 - **ChatCut 只用免费层**：本地编辑、内置模板、官方音乐/音效、本地导出 ≤1080p 均按免费说明使用；**不买积分、不订阅、不点内置 Agent 对话、不发起 AI 生成、不点云导出、不用 4K/透明 ProRes、不用 ChatCut 转录**。
 - **听写在本机**，音频不上传；`v1.0` 没有云端听写。若电脑太慢，先读 `docs/故障排查.md` 的 CPU 模式说明。
+- **显卡不绑定品牌**：NVIDIA、AMD、Intel 共用 DirectML/Vulkan；AMD 与 NVIDIA 都能自动尝试，失败自动降级 CPU。预检的显存/显卡型号只是参考，装完真实听写自检才算数。
 - `verify` 验收默认要求：ChatCut 主台自动导出（有 `exportTaskId`）、积分前后不变、工作产物齐全、归档在 `成品\<片名>\`；手工拼的 mp4 不能冒充完成。
 - `scripts/check-machine.ps1` 不包含任何网络请求，只读本机系统/软件状态，不读取你的素材、账号或密钥。
 

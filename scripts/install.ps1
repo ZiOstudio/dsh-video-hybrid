@@ -6,6 +6,8 @@
   [string]$FfmpegBin = '',
   [string]$QwenSourceDir = '',
   [string]$NodeExe = '',
+  [ValidateSet('auto', 'cpu', 'gpu')]
+  [string]$QwenDevice = 'auto',
   [switch]$Force,
   [switch]$CheckOnly,
   [switch]$Json
@@ -219,7 +221,7 @@ try {
     qwenRoot = [IO.Path]::GetFullPath($qwenRoot)
     qwenExe = [IO.Path]::GetFullPath($qwenExe)
     qwenModelDir = [IO.Path]::GetFullPath($qwenModelDir)
-    qwenDevice = 'auto'
+    qwenDevice = $QwenDevice
   }
   $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
   [IO.File]::WriteAllText((Join-Path $InstallRoot 'config.json'), ($config | ConvertTo-Json -Depth 5), $utf8NoBom)
@@ -227,8 +229,11 @@ try {
   # ---------- 6) 安装 DSH 技能（把占位符替换为本机真实路径） ----------
   $skillSrc = Join-Path $InstallRoot 'skills\video-hybrid\SKILL.md'
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
+  $verFile = Join-Path $InstallRoot 'VERSION'
+  if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.0.1' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
-  $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', '1.0.0')
+  $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   Ensure-Dir (Join-Path $SkillRoot 'video-hybrid')
   $skillTarget = Join-Path $SkillRoot 'video-hybrid\SKILL.md'
   if (Test-Path -LiteralPath $skillTarget) { Copy-Item -LiteralPath $skillTarget -Destination ($skillTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }

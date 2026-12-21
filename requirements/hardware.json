@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "dsh-video-hybrid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "supportedOs": {
     "family": "Windows 10 / Windows 11",
     "architecture": "x64",
@@ -19,7 +19,8 @@
   },
   "gpuAcceleration": {
     "recommendedVramGB": 4,
-    "note": "不要求独立显卡。有可用显卡时自动加速（Qwen 默认同时启用 DirectML 编码器与 Vulkan 解码器，文档分项约 0.9GB + 2.5GB 显存）；没有或失败时自动退回 CPU 模式，较慢但可用。预检只能看显卡型号/估计显存，是否真正支持 Vulkan/DirectML 由安装后的听写自检验证。"
+    "vendors": ["NVIDIA", "AMD", "Intel", "无独显/核显/纯CPU"],
+    "note": "不要求独立显卡、不绑定显卡品牌、不需要安装 CUDA。Qwen 统一用 DirectML（编码器）+ Vulkan（解码器），文档分项约 0.9GB + 2.5GB 显存，建议约 4GB 以上可用显存；auto 模式依次尝试 DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU。预检从注册表读真实显存并记录 Vulkan/DirectML 运行库是否存在；实际加速效果由安装后的真实听写自检验证。"
   },
   "software": {
     "prerequisites": ["DSH", "ChatCut Desktop（登录免费账号）"],

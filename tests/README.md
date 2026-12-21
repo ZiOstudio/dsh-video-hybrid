@@ -1,6 +1,6 @@
 # 测试记录与维护者回归
 
-## 已有自动/手工回归（v1.0.0 发布前）
+## 已有自动/手工回归（v1.0.1 发布前）
 
 1. **纯 Node 单测**（不需要模型/ffmpeg）：
    ```powershell
@@ -27,10 +27,11 @@
 4. **Qwen 纯 Node 适配器**：
    - 与旧 Python `chars_to_whisper` 在同一组输入上文本/词块/时间一致（忽略 JSON 属性顺序/数字 0 vs 0.0 格式）。
    - 真实生成 10 秒中文 TTS WAV，强制 `--device cpu` 调预编译 `transcribe.exe`：输出 `text=大家好，今天我们来测试本地语音识别。这是一条测试视频。`、2 段、27 字级时间戳，`deviceUsed=cpu`，约 11.8 秒。说明**无独显 CPU 模式真实可跑**。
+   - v1.0.1 在作者 **AMD Radeon RX 6750 GRE 12GB** 上运行 `--device auto`：默认 DirectML+Vulkan 成功，`deviceUsed=gpu`、2 段、26 字级时间戳、约 12.5 秒（含启动/对齐）。NVIDIA/Intel 按同一通用接口设计但未在本机实机验证；失败自动降级 `gpu-vulkan-only`（仅 Vulkan 解码 + CPU 编码）→ `cpu`。
    - 注：在 DSH 某些受限沙箱目录里 PyInstaller exe 写 txt 可能被拦截（PermissionError）；在普通用户目录/voice-pipeline data 下正常。真正安装到用户 `%LOCALAPPDATA%`、工作区/素材目录可写；若遇 PermissionError，把工作目录放到普通可写文件夹或检查杀软/受控文件夹访问。
 
 5. **预检脚本**：
-   - 实机：`verdict=ready`、`canInstall=true`，检测 Win11 x64、22 核、64GB、26GB 空余、AMD GPU、Node、ffmpeg、DSH、ChatCut MCP；本地千问标为 `installable`。
+   - 实机：`verdict=ready`、`canInstall=true`，检测 Win11 x64、22 核、64GB、26GB 空余、AMD GPU（v1.0.1 从注册表读得真实 11.98GB 显存、vendor=amd，而非 WMI 截断的 4GB；Vulkan/DirectML 运行库均在）、Node、ffmpeg、DSH、ChatCut MCP；本地千问标为 `installable`。
    - 说明：硬件不足/非 x64/8GB 的 `limited` 分支目前靠脚本逻辑与 JSON 标准保证，未在真实低配/ARM 机器上跑；发布后欢迎 Issue 报告。
 
 ## 未在发布前验证（明确边界）

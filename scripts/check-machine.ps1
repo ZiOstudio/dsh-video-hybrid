@@ -25,8 +25,36 @@ $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Ob
 $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {
   $vramGB = 0.0
   if ($_.AdapterRAM -and $_.AdapterRAM -gt 0) { $vramGB = [math]::Round([double]$_.AdapterRAM / 1GB, 2) }
-  [pscustomobject]@{ name = [string]$_.Name; reportedVramGB = $vramGB }
+  [pscustomobject]@{ name = [string]$_.Name; vendor = ''; reportedVramGB = $vramGB; vramSource = 'Win32_VideoController' }
 })
+# WMI 的 AdapterRAM 是 32 位字段，8GB/12GB 显卡会被截成 ~4GB；从显示适配器注册表读真实 64 位显存
+$gpuReg = @()
+$gpuRegPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+Get-ChildItem -LiteralPath $gpuRegPath -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+  $rp = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+  if ($rp -and $rp.DriverDesc) {
+    $qw = 0.0
+    if ($rp.'HardwareInformation.qwMemorySize') { $qw = [double]$rp.'HardwareInformation.qwMemorySize' }
+    elseif ($rp.'HardwareInformation.MemorySize') { $qw = [double]$rp.'HardwareInformation.MemorySize' }
+    if ($qw -gt 0) { $gpuReg += [pscustomobject]@{ name = [string]$rp.DriverDesc; vramGB = [math]::Round($qw / 1GB, 2) } }
+  }
+}
+$normalizedGpus = @()
+foreach ($g in $gpus) {
+  $hit = $gpuReg | Where-Object { $_.name -ieq $g.name } | Select-Object -First 1
+  if (-not $hit) { $hit = $gpuReg | Where-Object { $_.name -like ('*' + $g.name + '*') -or $g.name -like ('*' + $_.name + '*') } | Select-Object -First 1 }
+  if ($hit -and $hit.vramGB -gt $g.reportedVramGB) { $g.reportedVramGB = $hit.vramGB; $g.vramSource = 'registry' }
+  $n = $g.name
+  if ($n -match 'NVIDIA') { $g.vendor = 'nvidia' }
+  elseif ($n -match 'AMD|Radeon|ATI') { $g.vendor = 'amd' }
+  elseif ($n -match 'Intel') { $g.vendor = 'intel' }
+  elseif ($n -match 'Microsoft|Basic Display|Remote|Virtual|Parsec|Citrix|VMware') { $g.vendor = 'virtual' }
+  else { $g.vendor = 'other' }
+  $normalizedGpus += $g
+}
+$gpus = $normalizedGpus
+$vulkanRuntime = Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\vulkan-1.dll')
+$directmlRuntime = Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\DirectML.dll')
 $archRaw = [string]$env:PROCESSOR_ARCHITECTURE
 $archAlt = [string]$env:PROCESSOR_ARCHITEW6432
 $isArm = ($archRaw -eq 'ARM64') -or ($archAlt -eq 'ARM64') -or ($cpu -and ($cpu.Architecture -eq 12 -or $cpu.Architecture -eq 5))
@@ -66,12 +94,13 @@ elseif ($driveFreeGB -ge 5) { Add-Check 'disk' 'warn' '硬盘空余' "$driveFree
 else { Add-Check 'disk' 'fail' '硬盘空余' "$driveFreeGB GB：不足安装所需（至少建议 $([int]$minDisk)GB）" }
 
 $gpuLikely = $false
-foreach ($g in $gpus) { if ($g.reportedVramGB -ge [double]$req.gpuAcceleration.recommendedVramGB) { $gpuLikely = $true } }
-$gpuText = if ($gpus.Count -gt 0) { ($gpus | ForEach-Object { "$($_.name) (~$($_.reportedVramGB)GB 报告显存)" }) -join '；' } else { '未检测到独立/核显信息' }
+foreach ($g in $gpus) { if ($g.vendor -notin @('virtual', 'other') -and $g.reportedVramGB -ge [double]$req.gpuAcceleration.recommendedVramGB -and $vulkanRuntime) { $gpuLikely = $true } }
+$gpuText = if ($gpus.Count -gt 0) { ($gpus | ForEach-Object { "$($_.name)（$($_.vendor)，约 $($_.reportedVramGB)GB 显存）" }) -join '；' } else { '未检测到独立/核显信息' }
 if ($gpus.Count -gt 0) {
   $gpuState = if ($gpuLikely) { 'pass' } else { 'warn' }
-  $gpuDetail = "$gpuText。估计有可用显存，安装后用一次真实听写确认" 
-  if (-not $gpuLikely) { $gpuDetail = "$gpuText。可能只能走 CPU 听写（较慢但能跑）；装完自动验证" }
+  $rt = "Vulkan 运行库=$(if($vulkanRuntime){'在'}else{'未检测到'})，DirectML 运行库=$(if($directmlRuntime){'在'}else{'未检测到'})"
+  if ($gpuLikely) { $gpuDetail = "$gpuText。$rt。估计可尝试显卡加速（NVIDIA/AMD/Intel 通用，不要求 CUDA；装完真实听写自动验证）" }
+  else { $gpuDetail = "$gpuText。$rt。装完会自动试显卡，不行走 CPU（较慢但可用）" }
   Add-Check 'gpu' $gpuState '显卡（可选）' $gpuDetail
 }
 
@@ -134,7 +163,9 @@ $report = [ordered]@{
   hardware = [ordered]@{
     osCaption = $osCaption; osBuild = $osBuild; architecture = $archRaw; isArm = [bool]$isArm
     cpu = if ($cpu) { [string]$cpu.Name.Trim() } else { '' }; physicalCores = $cores; logicalProcessors = $logical
-    ramGB = $ramGB; gpu = $gpus; installPath = $InstallPath; installDriveFreeGB = $driveFreeGB
+    ramGB = $ramGB; gpu = $gpus; gpuAccelerationHint = if ($gpuLikely) { 'likely' } else { 'cpu-or-uncertain' }
+    vulkanRuntime = [bool]$vulkanRuntime; directmlRuntime = [bool]$directmlRuntime
+    installPath = $InstallPath; installDriveFreeGB = $driveFreeGB
   }
   checks = @($checks)
   blockers = @($blocked | ForEach-Object { "$($_.label)：$($_.detail)" })

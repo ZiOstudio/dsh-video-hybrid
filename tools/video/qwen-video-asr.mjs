@@ -7,7 +7,7 @@
  * [POS]    jianqi.mjs 调用的本地听写适配器；推理用 Qwen3-ASR-Transcribe/transcribe.exe。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  *
- * auto 模式：先让 exe 使用默认 DirectML/Vulkan；失败（无显卡、驱动异常、显存不足）自动改用 --no-dml --no-vulkan 的 CPU 模式重试。
+ * auto 模式（跨厂商，不依赖 CUDA）：默认 DirectML+Vulkan → 失败改仅 Vulkan 解码(--no-dml) + CPU 编码 → 再失败改全 CPU(--no-dml --no-vulkan)。
  * 预编译 exe 在中文 Windows 控制台 stdout 默认 GBK，这里沿用隐藏 UTF-8 控制台（chcp 65001）避免 emoji 输出异常中断。
  */
 import { spawnSync } from 'node:child_process'
@@ -46,8 +46,9 @@ function cleanOutputs() {
 }
 
 function psQuote(s) { return "'" + String(s).replace(/'/g, "''") + "'" }
-function runExe(device, language = args.language, timeout = 1800000) {
-  const extra = device === 'cpu' ? ' --no-dml --no-vulkan' : ''
+function runExe(profile, language = args.language, timeout = 1800000) {
+  // both = DirectML 编码器 + Vulkan 解码器；vulkan = 仅 Vulkan 解码器（编码器回落 CPU）；cpu = 全 CPU
+  const extra = profile === 'cpu' ? ' --no-dml --no-vulkan' : profile === 'vulkan' ? ' --no-dml' : ''
   const ps = [
     "$ErrorActionPreference = 'Stop'",
     `$exe = ${psQuote(QWEN_EXE)}`,
@@ -144,11 +145,22 @@ export function main() {
   let device = args.device === 'gpu' ? 'gpu' : args.device === 'cpu' ? 'cpu' : 'auto'
   let used = 'gpu'
   cleanOutputs()
-  let rc = runExe(device === 'cpu' ? 'cpu' : 'gpu', args.language)
-  if ((rc !== 0 || !fs.existsSync(rawJson)) && device === 'auto') {
-    console.error('[qwen-asr] 显卡模式失败，自动改用 CPU 模式重试（--no-dml --no-vulkan）…')
-    cleanOutputs(); used = 'cpu'; rc = runExe('cpu', args.language)
-  } else if (device === 'cpu') used = 'cpu'
+  // 跨厂商策略：NVIDIA/AMD/Intel 都走通用 DirectML/Vulkan，不依赖 CUDA。
+  // auto: 双加速 → 仅 Vulkan 解码（DirectML 驱动异常时仍可借显卡）→ 全 CPU；gpu: 只试两种显卡档；cpu: 只走 CPU。
+  const profiles = device === 'cpu' ? ['cpu'] : device === 'gpu' ? ['both', 'vulkan'] : ['both', 'vulkan', 'cpu']
+  const labels = { both: 'gpu', vulkan: 'gpu-vulkan-only', cpu: 'cpu' }
+  let rc = 1
+  for (let i = 0; i < profiles.length; i++) {
+    const profile = profiles[i]
+    if (i > 0) {
+      const hint = profile === 'cpu' ? '全 CPU 模式（--no-dml --no-vulkan）' : '仅 Vulkan 解码器 + CPU 编码（--no-dml）'
+      console.error(`[qwen-asr] 上一档显卡模式失败，自动改用 ${hint} 重试…`)
+      cleanOutputs()
+    }
+    used = labels[profile]
+    rc = runExe(profile, args.language)
+    if (rc === 0 && fs.existsSync(rawJson)) break
+  }
   if (rc !== 0 || !fs.existsSync(rawJson)) { console.error(`Qwen ASR 运行失败 exit=${rc} raw_json=${fs.existsSync(rawJson)}`); return 1 }
   const items = JSON.parse(fs.readFileSync(rawJson, 'utf8'))
   const whisper = { ...charsToWhisper(items), deviceUsed: used }
