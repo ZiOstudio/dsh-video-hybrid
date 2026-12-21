@@ -270,7 +270,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.2.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.3.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills

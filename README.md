@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.2.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.3.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -131,6 +131,7 @@ node "$env:LOCALAPPDATA\video-hybrid\tools\video\doctor.mjs"
 ## 7. 出问题怎么办
 
 - `scripts\check-machine.ps1`：硬件/软件预检；`doctor.mjs`：安装完整性与 ChatCut 检查。
+- **ChatCut 自动更新了？** 不用重装本套件：每次 `build` / `finish` / `dual` 前会先只读体检 ChatCut 的版本、必需 MCP 工具、`read_billing` 与 `list_projects` 返回形状，0 积分。版本变了但检查全过 → 只警告并继续；缺工具或返回形状变了 → 在创建项目/导出前停手。详见 [docs/ChatCut更新.md](docs/ChatCut更新.md)。
 - 常见报错：[docs/故障排查.md](docs/故障排查.md)。
 - 更新、换归档盘、卸载与清理哪些目录：[docs/更新与卸载.md](docs/更新与卸载.md)。
 - ChatCut / Agent 的登录、设置不会被安装器改动；需要改 OBS / 剪映 / ChatCut 设置前，先备份。
@@ -147,7 +148,7 @@ README.md                   本说明
 requirements/hardware.json  硬件/软件门槛唯一标准
 scripts/check-machine.ps1   只读预检 → JSON/人话
 scripts/install.ps1         复制套件、准备依赖、按 Agent 目录装技能、建工作区、体检
-tools/video/                12 个纯 Node 剪辑脚本（无 npm 依赖、不依赖 DSH 插件）
+tools/video/                13 个纯 Node 剪辑脚本 + chatcut-compat.json（无 npm 依赖、不依赖 DSH 插件）
 skills/video-hybrid/        SKILL.md 模板（安装时替换本机真实路径）
 templates/AGENTS.md         工作区硬规则模板（生成 AGENTS.md 与 CLAUDE.md）
 docs/                       快速上手、流程说明、双机位、故障排查、更新卸载

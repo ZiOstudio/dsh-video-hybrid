@@ -1,5 +1,12 @@
 # 测试记录与维护者回归
 
+## v1.3.0 ChatCut 更新护栏回归
+
+11. **纯离线契约测试**：`node tests\test-chatcut-compat.mjs` 通过——模拟 `tested`、app 版本更新为 `0.13.0` 得 `untested-version` 且 `compatible=true`、缺 `edit_item` 得 `incompatible` 且探针不执行、`read_billing` 没有数值 `availableCredits` 得 `incompatible`、`list_projects` 没有 `projects` 数组得 `incompatible`。不需要启动 ChatCut 或账号。
+12. **本机真实只读探测（ChatCut 0.12.23 / MCP 0.2.0 / 102 tools）**：`node tools\video\chatcut-bridge.mjs doctor` 返回 `ok=true, verdict=tested, message=ChatCut 0.12.23 / MCP 0.2.0 与实测记录一致`；`read_billing` 返回 `availableCredits=3`，`list_projects` 返回 `projects` 数组（12 个），`missing=[]`。首次冷启动约 20 秒、热启动约 8 秒；全程未创建/修改项目，未导出，积分未变。
+13. **写入前拦截逻辑**：`build/finish/dual` 在写操作前调用同一 `inspectChatCut`；若 `incompatible` 直接抛错退出且不调用任何 doBuild/doFinish/doDual 写入函数；`untested-version` 会打印警告并继续，`chatcut` 证据写入 `chatcut-build.json` / `chatcut-result.json` / `chatcut-dual.json`。该分支由离线单测 + 代码路径验证；未真实篡改 ChatCut 工具制造一次失败写入。
+14. **安装后 doctor 回归**：隔离安装 v1.3.0 后 `doctor` 包含真实 ChatCut 只读兼容检查并通过（见 v1.3.0 发布记录）；本机用户自己的 ChatCut 应用目录另存了已知可用备份 `D:\ChatCut-backup-0.12.23`（不在仓库里）。
+
 ## v1.2.0 安全更新回归
 
 9. **已有工作区不覆盖**：临时工作区预置别人的 `AGENTS.md`（含“别乱改我的东西”）和 `CLAUDE.md`（含“keep me”）后安装，退出 0；两份原文都保留，本套件规则作为 `<!-- video-hybrid:start -->…<!-- video-hybrid:end -->` 块追加，各出现 1 次；原文件各自备份 `.bak-时间`（共 2 个备份），`doctor` 全过。

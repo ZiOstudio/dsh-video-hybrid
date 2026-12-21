@@ -24,8 +24,10 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createChatCut, extractJson } from './chatcut-mcp.mjs'
+import { inspectChatCut, compatEvidence } from './chatcut-compat.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
+let ccCompat = null
 const SUPPORTED_FPS = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 100, 119.88, 120, 200, 240]
 
 const argv = process.argv.slice(2)
@@ -197,6 +199,7 @@ async function doBuild(cc) {
     captions: capInfo, captionCount: capInfo?.cardCount || 0,
     timelineDurationFramesReadback: at.durationFrames ?? null,
     creditsBefore: before?.credits ?? null, creditsAfter: after?.credits ?? null,
+    chatcut: compatEvidence(ccCompat),
     createdAt: new Date().toISOString(), work,
   }
   info.work = work
@@ -267,6 +270,7 @@ async function doFinish(cc) {
     deliveryMd: fs.existsSync(deliveryMd) ? deliveryMd : null,
     bytes, spec, projectId, timelineId, exportSource, exportTaskId, archiveStatus,
     creditsBefore: before?.credits ?? null, creditsAfter: after?.credits ?? null,
+    chatcut: compatEvidence(ccCompat),
     adoptLog: adoptOut.trim().split(/\r?\n/).slice(-8),
     next: {
       archive: deliveredPath ? `成品与交付说明已归档到 ${path.dirname(deliveredPath)}` : `移动硬盘没接？成片与交付说明已暂存在工作目录（${path.join(work, '归档待同步.json')}）；插上后跑 node hybrid.mjs sync-output --work "${work}"`,
@@ -396,6 +400,7 @@ async function doDual(cc) {
     audio: { voice, mutedItems: muteIds },
     timelineDurationFrames: at.durationFrames ?? null, exported, exportTaskId, exportResolution: exportResUsed,
     creditsBefore: before?.credits ?? null, creditsAfter: after?.credits ?? null,
+    chatcut: compatEvidence(ccCompat),
     next: exported
       ? `母版当唯一原片走 ChatCut 主台：node "${path.join(HERE, 'jianqi.mjs')}" --input "${exported}" --out "${work}" --dry → 本地改 subs-draft.srt → chatcut-bridge build --work "${work}" --input "${exported}" → ChatCut 包装 → finish`
       : `ChatCut 里检查小窗与口型后本地导出到 "${path.join(work, '双机位合成母版.mp4')}"，再加 --export 或手动导出`,
@@ -406,13 +411,14 @@ async function doDual(cc) {
 }
 
 async function doDoctor(cc) {
-  const tools = await cc.tools()
-  const names = new Set(tools.map((t) => t.name))
-  const needed = ['create_project', 'push_asset', 'edit_item', 'edit_captions', 'read_captions', 'read_project', 'manage_timelines', 'edit_track', 'analyze_multicam_sync', 'export', 'track_progress', 'read_billing']
-  const missing = needed.filter((n) => !names.has(n))
+  const compat = await inspectChatCut(cc, { probes: true })
   const bill = await billingCredits(cc)
-  console.log(JSON.stringify({ ok: missing.length === 0, tools: tools.length, missing, chatcut: bill }, null, 2))
-  if (missing.length) process.exitCode = 1
+  console.log(JSON.stringify({
+    ok: compat.compatible, verdict: compat.verdict, message: compat.message,
+    tested: compat.tested, current: compat.current, missing: compat.missingTools,
+    probes: compat.probes, tools: compat.current.toolCount, chatcut: bill,
+  }, null, 2))
+  if (!compat.compatible) process.exitCode = 1
 }
 
 // ---------------- main ----------------
@@ -424,10 +430,18 @@ if (!['build', 'finish', 'dual', 'doctor'].includes(cmd)) {
 if (cmd === 'finish' || cmd === 'dual') freeExportResolution(arg('resolution', '1080p'))
 const cc = await createChatCut({ clientName: 'dsh-video-hybrid-bridge' })
 try {
-  if (cmd === 'build') await doBuild(cc)
-  else if (cmd === 'finish') await doFinish(cc)
-  else if (cmd === 'dual') await doDual(cc)
-  else await doDoctor(cc)
+  if (cmd === 'doctor') await doDoctor(cc)
+  else {
+    // 任何写入/导出前先只读体检：ChatCut 更新后工具缺失或返回形状变了就停手，避免做到一半报错或误建项目。
+    ccCompat = await inspectChatCut(cc, { probes: true })
+    if (!ccCompat.compatible) {
+      throw new Error(ccCompat.message + '。没有创建/修改项目，也没有调用导出；请先运行 node chatcut-bridge.mjs doctor 看详情，等兼容清单更新后再跑。')
+    }
+    if (ccCompat.verdict === 'untested-version') log('⚠ ' + ccCompat.message + '（继续；结果里的 chatcut 块会记录本次版本）')
+    if (cmd === 'build') await doBuild(cc)
+    else if (cmd === 'finish') await doFinish(cc)
+    else if (cmd === 'dual') await doDual(cc)
+  }
 } catch (e) {
   console.error('✗ ' + e.message)
   process.exitCode = 1

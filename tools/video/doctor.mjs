@@ -12,6 +12,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { KIT_ROOT, FFMPEG, FFPROBE, QWEN_EXE, QWEN_MODEL_DIR, QWEN_DEVICE, ARCHIVE_ROOT, OUTPUT_DIR, SOURCE_ARCHIVE_DIR } from './runtime-config.mjs'
+import { createChatCut } from './chatcut-mcp.mjs'
+import { inspectChatCut } from './chatcut-compat.mjs'
 
 const JSON_OUT = process.argv.includes('--json')
 const QWEN_MODELS = [
@@ -51,6 +53,28 @@ add('听写设备策略', ['auto', 'gpu', 'cpu'].includes(QWEN_DEVICE), QWEN_DEV
 // 4) ChatCut 本地 MCP
 const mcp = process.env.CHATCUT_MCP_CMD || path.join(process.env.APPDATA || '', 'ChatCut', 'chatcut-mcp.cmd')
 add('ChatCut 本地 MCP 启动器', file(mcp), mcp, '安装并启动一次 ChatCut Desktop，登录免费账号；正常后该启动器会自动出现')
+if (file(mcp)) {
+  let compat = null
+  let probeError = ''
+  try {
+    const cc = await createChatCut({
+      clientName: 'video-hybrid-doctor',
+      initTimeoutMs: Number(process.env.VIDEO_HYBRID_CHATCUT_TIMEOUT_MS) || 20000,
+    })
+    try { compat = await inspectChatCut(cc, { launcherPath: mcp, probes: true }) }
+    finally { await cc.close() }
+  } catch (e) { probeError = String(e.message || e).slice(0, 400) }
+  if (compat) {
+    add(
+      'ChatCut 兼容性（只读）',
+      compat.compatible,
+      `${compat.verdict} · app ${compat.current.appVersion || '未知'} / MCP ${compat.current.mcpServerVersion || '未知'} · ${compat.current.toolCount} 工具 · ${compat.message}`,
+      'ChatCut 更新导致必需工具/返回形状变化：先别剪片；运行 node tools\\video\\chatcut-bridge.mjs doctor 留存输出，等兼容清单更新或回滚 ChatCut'
+    )
+  } else {
+    add('ChatCut 兼容性（只读）', false, `MCP 探测失败：${probeError || '无输出'}`, '确认 ChatCut Desktop 能打开并保持登录；再运行 node tools\\video\\chatcut-bridge.mjs doctor')
+  }
+}
 
 // 5) 技能安装与归档目录配置
 const skill = process.env.VIDEO_HYBRID_SKILL_PATH || path.join(os.homedir(), '.agents', 'skills', 'video-hybrid', 'SKILL.md')
