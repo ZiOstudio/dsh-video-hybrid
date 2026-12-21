@@ -1,10 +1,10 @@
-# 剪辑工作区 — DSH 规则
+# 剪辑工作区 — 给所有 Agent 的规则（DSH / Codex / Claude Code / WorkBuddy / 其他）
 
-> 这是 video-hybrid 安装器生成的专用剪辑工作区。工具和归档目录都在本机；不要改技能正文，除非用户要求。
+> 这是 video-hybrid 安装器生成的专用剪辑工作区。工具和归档目录都在本机；不管你的宿主是什么，这个工作区的剪辑任务都按同一套规则走。不要改技能正文，除非用户要求。
 
 ## 硬入口（先读这一条）
 
-- **用户给出视频文件/路径，并要求剪一下、剪辑、处理这条素材、加字幕、剪气口、出片、做成片、改一版：第一步先加载 `video-hybrid` 技能全文，按其中命令与顺序执行。** 不凭记忆手改，不先手工剪了再说。
+- **用户给出视频文件/路径，并要求剪一下、剪辑、处理这条素材、加字幕、剪气口、出片、做成片、改一版：第一步先加载 `video-hybrid` 技能全文，按其中命令与顺序执行。** 不凭记忆手改，不先手工剪了再说。**如果你的宿主不能自动加载技能，就直接读 `{{SKILL_FILE}}` 全文；这份规则同样有效。**
 - **本工作区剪辑任务只走 `video-hybrid` 一个入口。** 只准用 `{{TOOLS_DIR}}` 里的官方脚本；禁止手写 ffmpeg/ffprobe 裁切、拼接、烧字幕、转码成片或一次性脚本；禁止用外部剪辑工具替代主流程。唯一例外：双机位剪映对齐兜底；断网/ChatCut 登录不了/紧急时用本地 `hybrid.mjs full`。
 - **交付前必须过门禁**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" verify --work "<工作目录>"` 拿到 `"ok": true`。`chatcut-bridge.mjs finish` 末尾会自动跑 verify 并以非零退出拦住未过版本；没过不许说“剪完了/交付完成”，不许只交手搓 mp4。
 - **正常 ChatCut 主台**：`route=chatcut-main`、`exportSource=chatcut-local-export`、有 `exportTaskId`；`--out` 手动成片是 `manual-out`，默认不通过，只有用户确认手动从 ChatCut 导出的才加 `verify --allow-manual-export` 并在交付写明“手动导出”。

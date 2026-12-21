@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "dsh-video-hybrid",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "supportedOs": {
     "family": "Windows 10 / Windows 11",
     "architecture": "x64",
@@ -23,12 +23,13 @@
     "note": "不要求独立显卡、不绑定显卡品牌、不需要安装 CUDA。Qwen 统一用 DirectML（编码器）+ Vulkan（解码器），文档分项约 0.9GB + 2.5GB 显存，建议约 4GB 以上可用显存；auto 模式依次尝试 DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU。预检从注册表读真实显存并记录 Vulkan/DirectML 运行库是否存在；实际加速效果由安装后的真实听写自检验证。"
   },
   "software": {
-    "prerequisites": ["DSH", "ChatCut Desktop（登录免费账号）"],
+    "prerequisites": ["ChatCut Desktop（登录免费账号）"],
+    "agent": "任何能在本机读写文件并执行 PowerShell/终端命令的 Agent：DSH、Codex、Claude Code、WorkBuddy、Cursor、Copilot、Gemini CLI、OpenCode 等；不要求 DSH。豆包工作等没有标准 Skill 目录的 Agent，只要能读写工作区并运行命令，让它先读工作区 AGENTS.md 与技能文件即可。纯网页聊天、不能访问本地文件或执行命令的 AI 不能自动剪。",
     "installerPrepares": ["Node.js 22+（缺失时下载便携版）", "ffmpeg + ffprobe 完整版", "Qwen3-ASR-1.7B + ForcedAligner-0.6B 模型与运行时"],
     "downloadBytesApprox": 2300000000
   },
   "verdicts": {
-    "ready": "硬件达到承诺线，可安装；若缺 DSH/ChatCut 会另列缺项。",
+    "ready": "硬件达到承诺线，可安装；不要求 DSH。若缺 ChatCut 会另列缺项。",
     "limited": "低于推荐底线（如 8GB 内存）或显卡/磁盘偏紧，只能算试验性/可能很慢，不建议承诺。",
     "unsupported": "Windows x64 以外、内存低于 8GB，或空余磁盘不足 5GB，不能安装。"
   }

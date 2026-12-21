@@ -6,15 +6,15 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 # 混合剪辑（video-hybrid）
 
 > 版本 {{VERSION}}（Windows 公开版 · 本机安装路径由安装器自动替换；源仓库：https://github.com/ZiOstudio/dsh-video-hybrid）
-> 本文件是安装后的本机副本；命令里的 Node 与工具目录都已经写成真实路径。
+> 本文件是安装后的本机副本，宿主不限 DSH：Codex / Claude Code / WorkBuddy / 其他能读写本机并执行命令的 Agent 都可按本技能走。命令里的 Node 与工具目录都已经写成真实路径。
 > 使用前必须读完整份技能；安装/修复/自检看仓库 README 与 docs/。
 
-一句话：**所有片子默认走 ChatCut 免费层当主剪辑台**。本地只做 ChatCut 做不了或免费额度不覆盖的：听写（本地 `jianqi`；ChatCut 转录彻底不用）、标点停顿+能量吸附切点、字幕初稿与人校、五信号挑 Take、脚本对照、交付说明/归档/发布交接。DSH 经 `chatcut-bridge.mjs`/`chatcut-mcp.mjs` 驱动 ChatCut Desktop 本地 MCP，或用 ChatCut Desktop 手动点；**绝不用内置 ChatCut Agent 对话、不买积分、不发起 AI 生成**。本地 `draft/full` 仅作兜底（断网、ChatCut 登录不了、紧急出片时用），不默认走；旧 `hybrid master` 包装路线已删除；审阅页/feedback.json/apply/watch 已删除。
+一句话：**所有片子默认走 ChatCut 免费层当主剪辑台**。本地只做 ChatCut 做不了或免费额度不覆盖的：听写（本地 `jianqi`；ChatCut 转录彻底不用）、标点停顿+能量吸附切点、字幕初稿与人校、五信号挑 Take、脚本对照、交付说明/归档/发布交接。Agent 经 `chatcut-bridge.mjs`/`chatcut-mcp.mjs` 驱动 ChatCut Desktop 本地 MCP，或用 ChatCut Desktop 手动点；**绝不用内置 ChatCut Agent 对话、不买积分、不发起 AI 生成**。本地 `draft/full` 仅作兜底（断网、ChatCut 登录不了、紧急出片时用），不默认走；旧 `hybrid master` 包装路线已删除；审阅页/feedback.json/apply/watch 已删除。
 
 ## 用户已拍板（2026-12-20 / 2026-12-20e）
 
 - **所有片子默认走 ChatCut 主台**：纯口播、纯录屏、屏录+自拍小窗三支都走。**本地 `full` 只作兜底**（断网、ChatCut 登录不了、紧急出片才用），不默认走；本地 `draft` 也只是兜底预览。
-- 只接受为 DSH 的 API/token 付费；**ChatCut 点数零消耗**，不买积分、不订套餐。
+- 只为你的 Agent 的 API/token 付费；**ChatCut 点数零消耗**，不买积分、不订套餐。
 - 默认流程固定：**把原片交给我 → `hybrid.mjs prepare` 拷本地 `素材/<片名>/` 工作副本并备份到 `{{ARCHIVE_ROOT}}\视频原素材/<片名>/` → 本地 `jianqi` 听写（Qwen3-ASR-1.7B；出 `cuts.json`、`asr.json`、初稿 `subs-draft.srt`）→ 你在本地改完字幕 → `build` 把原片、切点、改好的 SRT 一起送进 ChatCut → ChatCut 里调样式/切点/小窗/音乐 → ChatCut Desktop 本地导出 → 归档到 `{{ARCHIVE_ROOT}}\成品\<片名>\`**。
 - **字幕本地改完再进 ChatCut**：`build` 导入 `subs-draft.srt` 按 SRT 自带时间码挂字幕，不靠 ChatCut 自动识别、不触发转录。
 - **素材进 ChatCut 只走 `build` 或 `dual`**：它们是唯一默认导入入口，且都带 `skipTranscription: true`。**禁止手动把原片直接拖进 ChatCut**；如果必须手动导入，先确认不会触发自动转录。
@@ -150,8 +150,8 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 
 ## ChatCut 免费层规则与点数红线（写死）
 
-- **驱动方式**：① DSH 经 `chatcut-bridge.mjs`/`chatcut-mcp.mjs` 调 ChatCut Desktop 官方本地 MCP（外部 Agent 推理消耗 DSH token，不扣 ChatCut 点数）；② 你在 ChatCut Desktop 手动点；③ 内置 ChatCut Agent 对话——**禁用**（扣 ChatCut 点数，本账号只有 3 个一次性送点）。手动和外部 Agent 都 0 ChatCut 点数，哪个顺手用哪个。脚本调用前后只读 `read_billing`，积分不一致打警告；看到“积分/升级/云导出/生成确认”立即停手、不点确认。
-- **0 点允许**：上传/整理素材、手动剪辑排轨（切/裁/拖/多轨/静音/摆小窗）；标准字幕编辑、49 套内置字幕样式（含 20 套动态）、逐词强调、字幕动画；文字模板、动效模板、Design Style（32 套口播包装）、自定义花字/动效（DSH 经 MCP 写模板）；官方曲库 311 首音乐、516 个音效、淡入淡出、自动 ducking、音频效果；多机位同步（`analyze_multicam_sync` / AI Multicam Editor，外部 Agent 驱动不要求付费套餐、不收额外生成费）；**ChatCut Desktop 本地导出 ≤1080p、无水印**。
+- **驱动方式**：① Agent 经 `chatcut-bridge.mjs`/`chatcut-mcp.mjs` 调 ChatCut Desktop 官方本地 MCP（外部 Agent 推理消耗你的 Agent token，不扣 ChatCut 点数）；② 你在 ChatCut Desktop 手动点；③ 内置 ChatCut Agent 对话——**禁用**（扣 ChatCut 点数，本账号只有 3 个一次性送点）。手动和外部 Agent 都 0 ChatCut 点数，哪个顺手用哪个。脚本调用前后只读 `read_billing`，积分不一致打警告；看到“积分/升级/云导出/生成确认”立即停手、不点确认。
+- **0 点允许**：上传/整理素材、手动剪辑排轨（切/裁/拖/多轨/静音/摆小窗）；标准字幕编辑、49 套内置字幕样式（含 20 套动态）、逐词强调、字幕动画；文字模板、动效模板、Design Style（32 套口播包装）、自定义花字/动效（Agent 经 MCP 写模板）；官方曲库 311 首音乐、516 个音效、淡入淡出、自动 ducking、音频效果；多机位同步（`analyze_multicam_sync` / AI Multicam Editor，外部 Agent 驱动不要求付费套餐、不收额外生成费）；**ChatCut Desktop 本地导出 ≤1080p、无水印**。
 - **红线（一律禁用）**：**内置 ChatCut Agent 对话**；**任何 AI 生成**（AI 视频、图片、配音/TTS、AI 音乐、音效生成、数字人、口型、视频翻译——要付费套餐 + 扣点）；**云导出**（超免费额度要积分/升级，Agent 提交还会自动开始）；**4K/8K 导出**；**透明 ProRes 4444 单独导出**；**把动效烘进剪映/PR/达芬奇工程或草稿**；**X 连接器**发帖/实时统计（单独计费）；**转录超额/触发云端转录**。ChatCut 免费转录 5 小时一次性彻底不用；`build`/`dual` 导入均为 `skipTranscription: true`；不要手动把原片拖进 ChatCut。
 - **默认导出**：ChatCut Desktop 本地导出 **1080p、无水印、0 点数**；**禁止云导出**；导出后接归档（归档目录）和交付说明。
 
@@ -174,7 +174,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 
 ## 新工作区怎么接 / 换电脑
 
-- 正常使用请用安装器生成的工作区：`{{WORKSPACE}}`。在 DSH 里打开这个文件夹，说「剪一下」即可；本技能的硬入口已写在那里。
+- 正常使用请用安装器生成的工作区：`{{WORKSPACE}}`。在你的 Agent 里打开这个文件夹（DSH / Codex / Claude Code / WorkBuddy 等），说「剪一下」即可；本技能的硬入口已写在那里。
 - 其它工作区要用：把 `{{WORKSPACE}}\AGENTS.md` 的硬入口段落复制到那个工作区的 `AGENTS.md`，并在那个目录里给素材/工作目录。
 - 多电脑安装：每台电脑运行同一仓库的 `scripts\install.ps1`；换盘/换归档目录改 `config.json` 的 `archiveRoot`（或环境变量 `DSH_VIDEO_ARCHIVE_ROOT`），不要把别台机器的路径拷来。
 - 开工前用 `& "{{NODE_EXE}}" "{{TOOLS_DIR}}\doctor.mjs"` 体检；依赖目录在套件的 `deps/`。

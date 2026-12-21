@@ -67,6 +67,6 @@ else {
   console.log('\nvideo-hybrid 安装体检\n────────────────────────────')
   for (const r of rows) console.log(`${r.ok ? '[OK]  ' : '[FAIL]'} ${r.name.padEnd(18)} ${r.detail}${r.ok ? '' : `\n        → ${r.fix}`}`)
   console.log('────────────────────────────')
-  console.log(failed.length ? `有 ${failed.length} 项需要处理，按上面的 → 修复。` : '全部就绪。打开 DSH 在剪辑工作区说「剪一下」即可。')
+  console.log(failed.length ? `有 ${failed.length} 项需要处理，按上面的 → 修复。` : '全部就绪。用你的 Agent（DSH / Codex / Claude Code / WorkBuddy 等）打开剪辑工作区说「剪一下」即可。')
 }
 process.exitCode = failed.length ? 1 : 0

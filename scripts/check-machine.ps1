@@ -121,8 +121,18 @@ if ((Test-Path -LiteralPath $qwenExe) -and $modelsMissing.Count -eq 0) { Add-Che
 else { Add-Check 'qwen' 'installable' '本地千问听写' '尚未安装运行时/模型；首次需联网下载约 2.3GB（安装器自动做）' }
 
 $dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $env:USERPROFILE '.dsh' }
-$dshOk = Test-Path -LiteralPath $dshHome
-Add-Check 'dsh' $(if ($dshOk) { 'pass' } else { 'prerequisite' }) 'DSH' $(if ($dshOk) { "检测到 $dshHome" } else { '未检测到 .dsh / DSH_HOME；本安装器不装 DSH，请先自行安装 DSH' })
+$agentsDetected = New-Object System.Collections.ArrayList
+if (Test-Path -LiteralPath $dshHome) { [void]$agentsDetected.Add('DSH') }
+foreach ($a in @(
+  @{ id = 'Codex'; dir = (Join-Path $env:USERPROFILE '.codex') },
+  @{ id = 'Claude Code'; dir = (Join-Path $env:USERPROFILE '.claude') },
+  @{ id = 'WorkBuddy'; dir = (Join-Path $env:USERPROFILE '.workbuddy') }
+)) { if (Test-Path -LiteralPath $a.dir) { [void]$agentsDetected.Add($a.id) } }
+if ($agentsDetected.Count -gt 0) {
+  Add-Check 'agents' 'pass' '已检测到的 Agent' (($agentsDetected -join '、') + '；任何能在本机读写文件并运行 PowerShell 的 Agent 都能用，不要求 DSH')
+} else {
+  Add-Check 'agents' 'info' 'Agent' '未检测到常见配置目录；不要求 DSH，任何能在本机读写文件并运行 PowerShell 的 Agent（Codex、Claude Code、WorkBuddy、Cursor、豆包工作等）都能用'
+}
 
 $mcp = if ($env:CHATCUT_MCP_CMD) { $env:CHATCUT_MCP_CMD } else { Join-Path $env:APPDATA 'ChatCut\chatcut-mcp.cmd' }
 $chatcutApps = @(
@@ -152,6 +162,7 @@ else { [void]$next.Add('硬件达到承诺线，可以运行仓库里的 scripts
 foreach ($p in $prereq) { [void]$next.Add("先处理前置条件：$($p.label)：$($p.detail)") }
 if ($installable.Count -gt 0) { [void]$next.Add('安装器会自动准备：' + (($installable | ForEach-Object { $_.label }) -join '、') + '（首次下载约 2.3GB，需要联网）') }
 if ($verdict -ne 'unsupported') { [void]$next.Add('安装完成后运行 doctor.mjs 和小样听写，才能确认显卡加速与 ChatCut 真正可用。') }
+if ($verdict -ne 'unsupported') { [void]$next.Add('宿主不限 DSH：Codex / Claude Code / WorkBuddy / 其他能读写本机文件并运行 PowerShell 的 Agent 都走同一套命令；豆包工作等没有标准 Skill 目录的，把工作区 AGENTS.md 和技能文件指给它读。') }
 
 $report = [ordered]@{
   schemaVersion = 1
@@ -171,13 +182,14 @@ $report = [ordered]@{
   blockers = @($blocked | ForEach-Object { "$($_.label)：$($_.detail)" })
   prerequisitesMissing = @($prereq | ForEach-Object { "$($_.label)：$($_.detail)" })
   installable = @($installable | ForEach-Object { $_.label })
+  agentsDetected = @($agentsDetected)
   nextSteps = @($next)
 }
 if ($Json) { $report | ConvertTo-Json -Depth 8 }
 else {
   Write-Output "video-hybrid 电脑预检 —— $verdictLabel"
   foreach ($c in $checks) {
-    $mark = switch ($c.status) { 'pass' { '[OK]  ' } 'warn' { '[WARN]' } 'fail' { '[FAIL]' } 'installable' { '[下载]' } 'prerequisite' { '[缺]  ' } default { '[?]   ' } }
+    $mark = switch ($c.status) { 'pass' { '[OK]  ' } 'warn' { '[WARN]' } 'fail' { '[FAIL]' } 'installable' { '[下载]' } 'prerequisite' { '[缺]  ' } 'info' { '[提示]' } default { '[?]   ' } }
     Write-Output "$mark $($c.label)：$($c.detail)"
   }
   Write-Output ''

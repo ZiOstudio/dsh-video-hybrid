@@ -1,6 +1,8 @@
 ﻿param(
   [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'video-hybrid'),
   [string]$SkillRoot = (Join-Path $env:USERPROFILE '.agents\skills'),
+  [string]$ClaudeSkillRoot = (Join-Path $env:USERPROFILE '.claude\skills'),
+  [string]$WorkBuddySkillRoot = (Join-Path $env:USERPROFILE '.workbuddy\skills'),
   [string]$Workspace = (Join-Path $env:USERPROFILE 'Documents\video-hybrid-workspace'),
   [string]$ArchiveRoot = (Join-Path $env:USERPROFILE 'Videos\video-hybrid'),
   [string]$FfmpegBin = '',
@@ -8,14 +10,16 @@
   [string]$NodeExe = '',
   [ValidateSet('auto', 'cpu', 'gpu')]
   [string]$QwenDevice = 'auto',
+  [string[]]$Agents = @('auto'),
   [switch]$Force,
   [switch]$CheckOnly,
   [switch]$Json
 )
 # install.ps1 —— video-hybrid Windows x64 安装器（不需要管理员；默认全装到当前用户目录）
 # 只做：复制套件 → 准备便携依赖（Node/ffmpeg/Qwen 运行时+模型）→ 写 config.json
-#       → 安装 DSH 技能（替换本机真实路径）→ 建工作区 AGENTS.md → 跑 doctor 体检。
-# 不安装/不修改 DSH 与 ChatCut Desktop 本体，不读取或上传素材。
+#       → 安装技能到通用入口（DSH/Codex/Cursor 等共用）并按需装 Claude Code / WorkBuddy
+#       → 建工作区 AGENTS.md + CLAUDE.md → 跑 doctor 体检。
+# 不安装/不修改任何 Agent 与 ChatCut Desktop 本体，不读取或上传素材。
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $script:log = New-Object System.Collections.ArrayList
@@ -231,27 +235,49 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.0.1' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.1.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
-  Ensure-Dir (Join-Path $SkillRoot 'video-hybrid')
-  $skillTarget = Join-Path $SkillRoot 'video-hybrid\SKILL.md'
-  if (Test-Path -LiteralPath $skillTarget) { Copy-Item -LiteralPath $skillTarget -Destination ($skillTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }
-  [IO.File]::WriteAllText($skillTarget, $skillText, $utf8NoBom)
-  Say "DSH 技能：$skillTarget"
+  # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
+  $agentList = @($Agents | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+  if ($agentList.Count -eq 0) { $agentList = @('auto') }
+  $allowedAgents = @('auto', 'generic', 'dsh', 'codex', 'claude', 'workbuddy')
+  foreach ($a in $agentList) { if ($a -notin $allowedAgents) { Fail "-Agents 不认识 $a；可选 auto / generic / dsh / codex / claude / workbuddy（逗号分隔，如 claude,workbuddy）" } }
+  $detectClaude = ($agentList -contains 'auto') -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.claude'))
+  $detectWorkBuddy = ($agentList -contains 'auto') -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.workbuddy'))
+  $wantClaude = ($agentList -contains 'claude') -or $detectClaude
+  $wantWorkBuddy = ($agentList -contains 'workbuddy') -or $detectWorkBuddy
+  $installedSkills = New-Object System.Collections.ArrayList
+  function Install-SkillCopy([string]$root, [string]$label) {
+    $skillDir = Join-Path $root 'video-hybrid'
+    Ensure-Dir $skillDir
+    $target = Join-Path $skillDir 'SKILL.md'
+    if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination ($target + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }
+    [IO.File]::WriteAllText($target, $skillText, $utf8NoBom)
+    [void]$installedSkills.Add([ordered]@{ agent = $label; path = $target })
+    Say "技能（$label）：$target" | Out-Null
+    return $target
+  }
+  $skillTarget = Install-SkillCopy $SkillRoot '通用入口：DSH / Codex / Cursor / Copilot / Gemini CLI 等'
+  if ($wantClaude) { [void](Install-SkillCopy $ClaudeSkillRoot 'Claude Code') }
+  if ($wantWorkBuddy) { [void](Install-SkillCopy $WorkBuddySkillRoot 'WorkBuddy') }
 
-  # ---------- 7) 建专用工作区（默认新建；已有别人的 AGENTS.md 会先备份再覆盖） ----------
+  # ---------- 7) 建专用工作区（默认新建；已有规则文件会先备份再覆盖） ----------
   Ensure-Dir $Workspace
   $agentsTpl = Join-Path $InstallRoot 'templates\AGENTS.md'
   if (-not (Test-Path -LiteralPath $agentsTpl)) { $agentsTpl = Join-Path $repoRoot 'templates\AGENTS.md' }
   $agentsText = [IO.File]::ReadAllText($agentsTpl, $utf8NoBom)
-  $agentsText = $agentsText.Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{NODE_EXE}}', $node).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace))
-  $agentsTarget = Join-Path $Workspace 'AGENTS.md'
-  if ((Test-Path -LiteralPath $agentsTarget) -and ((Get-Content -LiteralPath $agentsTarget -Raw -Encoding UTF8) -ne $agentsText)) {
-    Copy-Item -LiteralPath $agentsTarget -Destination ($agentsTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+  $agentsText = $agentsText.Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{NODE_EXE}}', $node).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{SKILL_FILE}}', $skillTarget)
+  $workspaceRules = @()
+  foreach ($ruleName in @('AGENTS.md', 'CLAUDE.md')) {
+    $ruleTarget = Join-Path $Workspace $ruleName
+    if ((Test-Path -LiteralPath $ruleTarget) -and ((Get-Content -LiteralPath $ruleTarget -Raw -Encoding UTF8) -ne $agentsText)) {
+      Copy-Item -LiteralPath $ruleTarget -Destination ($ruleTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+    }
+    [IO.File]::WriteAllText($ruleTarget, $agentsText, $utf8NoBom)
+    $workspaceRules += $ruleTarget
+    Say "工作区规则：$ruleTarget"
   }
-  [IO.File]::WriteAllText($agentsTarget, $agentsText, $utf8NoBom)
-  Say "工作区规则：$agentsTarget"
 
   # ---------- 8) doctor 体检 ----------
   $env:VIDEO_HYBRID_CONFIG = Join-Path $InstallRoot 'config.json'
@@ -263,12 +289,12 @@ try {
   if (-not $Json) { $docOut | ForEach-Object { Write-Output $_ } }
   Say ''
   if ($docCode -eq 0) {
-    Say "安装成功。下一步：用 DSH 打开工作区 $Workspace，说「剪一下」，按提示做。"
+    Say "安装成功。下一步：用你的 Agent（DSH / Codex / Claude Code / WorkBuddy / 其他能读写本机文件的 Agent）打开工作区 $Workspace，说「剪一下」，按提示做。"
   } else {
     Say "套件已安装，但体检还有未通过项（见上）。补齐后重跑：`"$node`" `"$toolsDir\doctor.mjs`""
   }
   if ($Json) {
-    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; workspace = $Workspace; archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
+    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; skills = @($installedSkills); agentsRequested = @($agentList); workspace = $Workspace; workspaceRules = @($workspaceRules); archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
   }
   exit $docCode
 } catch {

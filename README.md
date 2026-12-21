@@ -1,29 +1,48 @@
-# DSH Video Hybrid · Windows 一键剪辑流水线
+# Video Hybrid · Windows Agent 剪辑流水线
 
-把 **DSH + ChatCut Desktop** 接成一套能直接用的免费剪辑流程：DSH 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、自动验收和归档；ChatCut 负责真正的画面/字幕样式/音乐包装，并由 Desktop **本地导出**（默认 1080p 无水印）。**不买 ChatCut 积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
+> 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
+> 当前版本 **v1.1.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
-> 当前版本 **v1.0.1**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
 ---
 
-## 1. 先让 Agent 帮你查电脑行不行
+## 1. 谁可以当宿主（v1.1 新增）
 
-把仓库链接和下面这句话一起发给对方的 Agent（支持读网址 + 在本机跑 PowerShell 的 Agent，例如 DSH）：
+| Agent | 怎么接入 | 安装位置（自动） |
+|---|---|---|
+| **DSH** | 公共技能入口 + 工作区 `AGENTS.md` | `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md` |
+| **Codex / Cursor / Copilot / Gemini CLI / OpenCode 等** | 共用 Agents 公共入口 + 工作区 `AGENTS.md` | 同上；不需要重复装到专属目录 |
+| **Claude Code** | 专属技能目录 + 工作区 `CLAUDE.md`（内容与 `AGENTS.md` 相同） | `%USERPROFILE%\.claude\skills\video-hybrid\SKILL.md` |
+| **WorkBuddy** | 专属技能目录 + 工作区 `AGENTS.md` | `%USERPROFILE%\.workbuddy\skills\video-hybrid\SKILL.md` |
+| **豆包工作 / 其他没有标准 Skill 目录的 Agent** | 没有可探测的通用技能目录，不保证自动加载；只要它能读本地工作区并执行 PowerShell，让它先读工作区 `AGENTS.md` 和技能文件 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`，或把其中命令发给它照着跑 | 通用技能文件照常安装到 `.agents\skills` |
+
+- 安装器默认挑本机已经存在的 Agent 目录：公共入口总是装；检测到 `.claude` / `.workbuddy` 就顺手装对应专属副本；也可用 `-Agents claude,workbuddy` 强制，或 `-Agents generic` 只装公共入口。  
+- **核心工具本来就是纯 Node/PowerShell CLI**，不依赖 DSH 插件或 DSH 运行时；听写、剪辑桥、ChatCut MCP、验收归档都由 `tools/video/*.mjs` 完成。  
+- **ChatCut Desktop 仍是必需项**（主包装台与本地导出）；DSH 不再是必需项。  
+- 纯网页聊天、不能读写你本机文件或执行命令的 AI，做不了自动剪片；需要先换成有本地执行能力的 Agent。  
+- **未在真实 Claude Code / WorkBuddy / 豆包工作里逐一实跑完整剪辑**：安装路径按各 Agent 公共约定适配，核心 CLI 已实测；建议第一次让 Agent 先跑 `doctor` 和一句“读工作区规则并说明流程”。
+
+---
+
+## 2. 让 Agent 先查电脑行不行
+
+把仓库链接和下面这句话一起发给对方的 Agent（如 Codex、Claude Code、DSH、WorkBuddy；豆包工作只要能运行本机 PowerShell 也行）：
 
 > 读 `https://github.com/ZiOstudio/dsh-video-hybrid` 根目录的 `AGENT_START_HERE.md`，按里面的步骤只检查我这台 Windows 电脑能不能装 video-hybrid。只检测、先别安装或改设置；用大白话告诉我结果、缺什么、下一步做什么。
 
-也可以自己双击或运行：
+它会让本机跑只读检测（不联网、不上传、不安装）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 ```
 
-检测是**只读**的：只看系统、CPU、内存、磁盘、显卡、Node/ffmpeg、DSH、ChatCut 和本地听写是否已装；不上传任何信息、不改设置、不装东西。  
-预检通过不等于万事俱备：装完还要跑 `doctor.mjs` 并用一段真实口播做听写自检，才知道显卡加速与 ChatCut 是否真正可用。
+预检结果分三档：`ready`（达到承诺线）、`limited`（低于推荐线，只能算试验）、`unsupported`（不支持或低于底线）。  
+**预检不等于最终保证**：ChatCut 登录、显卡加速是否真的生效、小样听写，要装完跑 `doctor` 和真实听写才算数。
 
 ---
 
-## 2. 硬件底线（`requirements/hardware.json` 是唯一标准）
+## 3. 硬件底线（`requirements/hardware.json` 是唯一标准）
 
 | 项目 | 承诺可用（最低线） | 说明 |
 |---|---|---|
@@ -31,129 +50,135 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 | CPU | **4 核以上常见 x64 CPU** | 不要求独立显卡 |
 | 内存 | **16GB** | **8GB 仅试验性**，能试但不保证流畅；<8GB 判不适合 |
 | 硬盘 | 安装盘至少 **10GB 空余** | 模型+运行时约 2.3GB；素材、工作目录、成片另需空间 |
-| 显卡 | **不要求、不限品牌** | NVIDIA / AMD / Intel 通用（DirectML + Vulkan 通用接口，**不装 CUDA**）；约 4GB 以上显存更快，没有/不支持就自动走 CPU，听写慢但能跑 |
+| 显卡 | **不要求、不限品牌** | NVIDIA / AMD / Intel 通用（DirectML + Vulkan，**不装 CUDA**）；约 4GB 以上显存更快，没有或失败自动退 CPU |
 
-听写是本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（int4 量化）。CPU 模式可用，只是慢：上游文档实测 50 秒音频约 19.6 秒（RTX 5050 笔记本走显卡约 2.6 秒）。显卡不分品牌：**安装器不装显卡专属 SDK**，统一走通用 DirectML/Vulkan；`auto` 会依次尝试 `DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`，因此 NVIDIA、AMD、Intel 或老电脑都不用手动选驱动。  
-**v1.0 不包含云端听写**：不用注册云账号、不用买 API、不把声音上传给第三方。
-
----
-
-## 3. 装之前电脑上要有什么
-
-- **DSH（DeepSeek Harness）**：已安装并能正常打开。本套件不安装 DSH 本体。
-- **ChatCut Desktop**：已安装、登录一个免费账号，正常启动过一次（这样 `%APPDATA%\ChatCut\chatcut-mcp.cmd` 才会出现）。
-- 网络（仅安装时下载依赖用）。装好听完写后可断网本地使用（ChatCut 登录状态仍需有效）。
-- **不需要**自己装 Python、Node、ffmpeg、Qwen 模型：安装器会检查并自动准备缺失的 Node/ffmpeg/Qwen 运行时和模型（约 2.3GB）。
+听写是本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（int4 量化）。`auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`；AMD / NVIDIA / Intel / 无独显都按这套走。上游文档实测 CPU 模式 50 秒音频约 19.6 秒；本机 AMD RX 6750 GRE 12GB 实测 GPU 模式约 12.5 秒（含启动与对齐）。  
+**v1.1.0 不含云端听写**：不用注册云账号、不用买 API、声音不上传。
 
 ---
 
-## 4. 安装（一条命令）
+## 4. 装之前电脑上要有什么
 
-推荐在 GitHub 页面点 **Code → Download ZIP**，解压到一个短路径（如 `D:\dsh-video-hybrid`），或 `git clone` 后打开 PowerShell：
+- 一个能读写本机文件并运行 PowerShell/终端命令的 **Agent**（DSH / Codex / Claude Code / WorkBuddy / 其他；DSH 不是必需）。
+- **ChatCut Desktop**：已安装、登录一个免费账号，正常启动过一次，生成 `%APPDATA%\ChatCut\chatcut-mcp.cmd`。
+- 网络（仅安装时下载依赖用）。装好后听写可离线本地使用（ChatCut 登录状态仍需有效）。
+- **不需要**自己装 Python、Node、ffmpeg、Qwen 模型：安装器检测并准备缺失的 Node 22 / ffmpeg / Qwen 运行时和模型（约 2.3GB）。
+
+---
+
+## 5. 安装（一条命令）
+
+在 GitHub 页面点 **Code → Download ZIP**，解压到一个短路径（如 `D:\video-hybrid`），或 `git clone` 后打开 PowerShell：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-也可以只预检：`... -File .\scripts\check-machine.ps1 -Json`。
-
-安装器**不需要管理员权限**，默认装到当前用户目录，不会碰系统级目录：
+安装器**不需要管理员权限**，默认装到当前用户目录：
 
 - 套件与依赖：`%LOCALAPPDATA%\video-hybrid\`
-- DSH 技能：`%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`（把命令里的 Node、工具目录写成你电脑的真实路径）
-- 专用剪辑工作区：`%USERPROFILE%\Documents\video-hybrid-workspace\`（自动写好硬入口 `AGENTS.md`）
+- 公共技能：`%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`（DSH / Codex 等共用）
+- 检测到 `.claude` / `.workbuddy` 时，额外写对应专属技能；不存在的目录不会硬建
+- 专用工作区：`%USERPROFILE%\Documents\video-hybrid-workspace\`（自动写好 `AGENTS.md` **和** `CLAUDE.md`）
 - 成品与原片归档：`%USERPROFILE%\Videos\video-hybrid\`（`成品\<片名>\`、`视频原素材\<片名>\`）
 
-可自定义目录：
+常用参数：
 
 ```powershell
+# 改目录 + 指定 Claude Code / WorkBuddy 也装
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
   -InstallRoot "D:\video-hybrid" `
   -Workspace "D:\MyVideos\剪辑" `
-  -ArchiveRoot "E:\MyVideoArchive"
+  -ArchiveRoot "E:\MyVideoArchive" `
+  -Agents claude,workbuddy
+
+# 只装公共入口（DSH / Codex / Cursor 等共用），不碰专属目录
+... -Agents generic
+
+# 以后想稳定走 CPU 听写，省掉显卡重试
+... -QwenDevice cpu
 ```
 
-若想强制听写方式，可加 `-QwenDevice auto|cpu|gpu`（默认 `auto`）。`cpu` 适合显卡驱动不稳或想稳定跑慢一点；`gpu` 只尝试显卡加速，不会自动退回 CPU。以后也可以改 `config.json` 里的 `qwenDevice`。
-
-安装器最后自动运行 `doctor.mjs`。`doctor` 全绿才算装好；如果只差 ChatCut 登录，先打开 ChatCut 登录一次，再运行：
+- `-Agents auto`（默认）检测本机 `.claude` / `.workbuddy`；`-Agents claude,workbuddy` 强制；`-Agents generic` 只装公共入口。  
+- 已有同名技能或工作区规则不同，会先备份 `.bak-时间` 再覆盖，不碰你的其他技能。  
+- 安装器最后自动跑 `doctor`，全绿才算装好。只差 ChatCut 登录时，先打开 ChatCut 登录一次，再在安装目录运行 `doctor`：
 
 ```powershell
-& "$env:LOCALAPPDATA\video-hybrid\deps\node\node.exe" "$env:LOCALAPPDATA\video-hybrid\tools\video\doctor.mjs"
-# 如果你的 Node 在系统 PATH 里，直接：
 node "$env:LOCALAPPDATA\video-hybrid\tools\video\doctor.mjs"
 ```
 
-> 已有 Node 22+ 时安装器直接用它；没有时会把便携 Node 下载到 `%LOCALAPPDATA%\video-hybrid\deps\node\`。
+> 没有系统 Node 时，安装器会把便携 Node 放到 `%LOCALAPPDATA%\video-hybrid\deps\node\node.exe`，技能里的命令已写好绝对路径。
 
 ---
 
-## 5. 第一次剪片：你只做三件事
+## 6. 第一次剪片：你只做三件事
 
-**你负责：交素材 → 校字幕 → 看片点头；DSH 负责跑腿和质检；ChatCut 是包装剪辑台。**
+**你负责：交素材 → 校字幕 → 看片点头；Agent 负责跑腿和质检；ChatCut 是包装剪辑台。**
 
-1. 打开 DSH，把工作目录切到 `%USERPROFILE%\Documents\video-hybrid-workspace\`（或你自定义的 `-Workspace`）。
-2. 把录好的视频路径、片名发给它，说一句：**「按 video-hybrid 剪一下，片名《……》，素材在 ……」**。有口播稿就一起给（`.md/.txt`）。
-3. DSH 自动：`prepare` 开工留底 → 本地听写切点出 `subs-draft.srt` → 告诉你去改 `工作目录\subs-draft.srt`。**把错别字、人名、专有名词改对，保存**（这是唯一必须由人做的细活）。
-4. 改好告诉 DSH 继续：它 `build` 送进 ChatCut；你可以在 ChatCut 里自己调字幕样式/切点/小窗/音乐，也可以直接口述要求让 DSH 经本地 MCP 代点。**不要点内置 ChatCut Agent、AI 生成或云导出。**
-5. DSH 运行 `finish`：ChatCut Desktop 本地导出 1080p → 自动生成 `交付说明.md` → 归档成品并自动 `verify`。最后看一遍成片，不满意就说怎么改 → 在 ChatCut 改 → 再 `finish`，版本 v2、v3 递增。
+1. 打开你的 Agent（DSH / Codex / Claude Code / WorkBuddy / 其他能读工作区的 Agent），进入工作区 `%USERPROFILE%\Documents\video-hybrid-workspace\`（或自定义 `-Workspace`）。
+2. 把录好的视频路径、片名发给它，说一句：**「按 video-hybrid 剪一下，片名《……》，素材在 ……」**。有口播稿就一起给。  
+   - 如果你的 Agent 不自动加载技能：告诉它「先读本工作区 `AGENTS.md`，再读里面写的 `SKILL.md` 全文，然后按流程做」。
+3. Agent 自动 `prepare` 留底 → 本地听写切点出 `subs-draft.srt` → 告诉你去改 `工作目录\subs-draft.srt`。**把错别字、人名、专有名词改对并保存**（唯一必须由人做的细活）。
+4. 改好告诉它继续：`build` 送进 ChatCut；你可以在 ChatCut 自己调字幕样式/切点/小窗/音乐，也可以口述让 Agent 经本地 MCP 代点。**不要点内置 ChatCut Agent、AI 生成或云导出。**
+5. 让它 `finish`：ChatCut Desktop 本地导出 1080p → 生成 `交付说明.md` → 归档并自动 `verify`。看完成片，不满意就说怎么改 → 回 ChatCut 改 → 再 `finish`，版本 v2、v3 递增。
 
-每一步产出的文件、目录、命令见 [docs/快速上手.md](docs/快速上手.md)；流程原理见 [docs/流程说明.md](docs/流程说明.md)。
-
-**双机位（手机人像 + 电脑录屏）**：两路一起交给 DSH `prepare`（两个 `--input`），先 `chatcut-bridge.mjs dual --export` 合成母版，再把母版当唯一原片继续上面流程。手机必须原生相机开美颜，两边开录后对镜头拍手 2–3 下。详见 [docs/双机位.md](docs/双机位.md)。
-
----
-
-## 6. 这台电脑能不能用、出问题怎么办
-
-- 先跑 `scripts\check-machine.ps1`（硬件/软件预检）。
-- 再跑 `doctor.mjs`（安装完整性：ffmpeg、模型、ChatCut 启动器、技能、归档目录）。
-- 常见报错：见 [docs/故障排查.md](docs/故障排查.md)。
-- 更新/重装/换盘/卸载：见 [docs/更新与卸载.md](docs/更新与卸载.md)。
+每一步的产出和命令见 [docs/快速上手.md](docs/快速上手.md)；流程原理见 [docs/流程说明.md](docs/流程说明.md)。  
+**双机位**（手机人像 + 电脑录屏）：两路一起交给 Agent `prepare`，先 `chatcut-bridge.mjs dual --export` 合成母版，再按主流程走。详见 [docs/双机位.md](docs/双机位.md)。
 
 ---
 
-## 7. 仓库里有什么、不有什么
+## 7. 出问题怎么办
 
-**仓库里（纯文本，克隆/下载很快）**
+- `scripts\check-machine.ps1`：硬件/软件预检；`doctor.mjs`：安装完整性与 ChatCut 检查。
+- 常见报错：[docs/故障排查.md](docs/故障排查.md)。
+- 更新、换归档盘、卸载与清理哪些目录：[docs/更新与卸载.md](docs/更新与卸载.md)。
+- ChatCut / Agent 的登录、设置不会被安装器改动；需要改 OBS / 剪映 / ChatCut 设置前，先备份。
+
+---
+
+## 8. 仓库里有什么、不有什么
+
+**仓库里（纯文本，约 270KB）**
 
 ```
-AGENT_START_HERE.md         给别人的 Agent 的只读预检协议
-README.md                   人看的说明（本文件）
+AGENT_START_HERE.md         给别人的 Agent 的只读预检协议（不再假设 DSH）
+README.md                   本说明
 requirements/hardware.json  硬件/软件门槛唯一标准
 scripts/check-machine.ps1   只读预检 → JSON/人话
-scripts/install.ps1         安装器：复制、下载依赖、写配置、装技能、建工作区、doctor
-tools/video/                12 个剪辑脚本（纯 Node ESM，无 npm 依赖）
-skills/video-hybrid/        DSH 技能模板（安装时替换本机真实路径）
-templates/AGENTS.md         专用剪辑工作区硬规则模板
-docs/                       小白教程、流程说明、双机位、故障排查、更新卸载
-tests/                      维护者回归测试/小样自检（需要仓库源码 + 本机依赖）
-LICENSE                     MIT（本套件原创代码；第三方保留各自许可）
+scripts/install.ps1         复制套件、准备依赖、按 Agent 目录装技能、建工作区、体检
+tools/video/                12 个纯 Node 剪辑脚本（无 npm 依赖、不依赖 DSH 插件）
+skills/video-hybrid/        SKILL.md 模板（安装时替换本机真实路径）
+templates/AGENTS.md         工作区硬规则模板（生成 AGENTS.md 与 CLAUDE.md）
+docs/                       快速上手、流程说明、双机位、故障排查、更新卸载
+tests/                      回归测试记录与离线单测
+LICENSE                     MIT（原创代码；第三方保留各自许可）
 ```
 
 **仓库里没有（安装器从官方来源下载，或需你自行安装）**
 
-- **DSH、ChatCut Desktop**：需你自行安装；本仓库不打包、不修改它们。
-- **ffmpeg/ffprobe、便携 Node、Qwen 运行时与模型（约 2.3GB）**：安装器按官方下载地址获取，`requirements/hardware.json` 有体积估算；不进 Git 仓库（GitHub 不适合放 2GB 二进制）。
-- **你的素材、成片、工作目录、字幕、记忆库、会话、账号、API Key、Cookie**：绝不上传、绝不收集。
-- **麦田 handoff、旧版桌面速查卡/内部维护工具**：不属于 v1.0 公开安装范围。
+- **ChatCut Desktop**：需自行安装并登录免费账号；本仓库不打包、不修改它。
+- **Agent 本体**：DSH / Codex / Claude Code / WorkBuddy / 豆包工作等都不附送，用你已有的。
+- **ffmpeg/ffprobe、便携 Node、Qwen 运行时与模型（约 2.3GB）**：安装器按官方下载地址获取，不进 Git 仓库。
+- **你的素材、成片、字幕、记忆库、会话、账号、API Key、Cookie**：绝不上传、绝不收集。
+- **麦田 handoff、旧版桌面速查卡/内部维护工具**：不属于公开安装范围。
 
-第三方下载来源：
-- Qwen3-ASR-GGUF（HaujetZhao）：<https://github.com/HaujetZhao/Qwen3-ASR-GGUF>（预编译运行时 release `v0.1`；模型 release `models`：`Qwen3-ASR-1.7B-gguf.zip` + `Qwen3-ForceAligner-0.6B-gguf.zip`）。第三方模型/运行时遵循其各自许可，本仓库不重新分发。
+第三方来源：
+- Qwen3-ASR-GGUF（HaujetZhao）：<https://github.com/HaujetZhao/Qwen3-ASR-GGUF>（预编译运行时 release `v0.1`；模型 release `models`：`Qwen3-ASR-1.7B-gguf.zip` + `Qwen3-ForceAligner-0.6B-gguf.zip`）。第三方模型/运行时遵循各自许可，本仓库不重新分发。
 - ffmpeg：<https://www.gyan.dev/ffmpeg/builds/>（essentials 完整构建，含 libass）。
 - Node.js：<https://nodejs.org/>（缺失时下载最新 LTS 便携版）。
 
 ---
 
-## 8. 费用、隐私与红线
+## 9. 费用、隐私与红线
 
-- **ChatCut 只用免费层**：本地编辑、内置模板、官方音乐/音效、本地导出 ≤1080p 均按免费说明使用；**不买积分、不订阅、不点内置 Agent 对话、不发起 AI 生成、不点云导出、不用 4K/透明 ProRes、不用 ChatCut 转录**。
-- **听写在本机**，音频不上传；`v1.0` 没有云端听写。若电脑太慢，先读 `docs/故障排查.md` 的 CPU 模式说明。
-- **显卡不绑定品牌**：NVIDIA、AMD、Intel 共用 DirectML/Vulkan；AMD 与 NVIDIA 都能自动尝试，失败自动降级 CPU。预检的显存/显卡型号只是参考，装完真实听写自检才算数。
-- `verify` 验收默认要求：ChatCut 主台自动导出（有 `exportTaskId`）、积分前后不变、工作产物齐全、归档在 `成品\<片名>\`；手工拼的 mp4 不能冒充完成。
-- `scripts/check-machine.ps1` 不包含任何网络请求，只读本机系统/软件状态，不读取你的素材、账号或密钥。
+- **ChatCut 只白用免费层**：本地编辑、内置模板、官方音乐/音效、本地导出 ≤1080p 均按免费说明使用；**不买积分、不订阅、不点内置 Agent 对话、不发起 AI 生成、不点云导出、不用 4K/透明 ProRes、不用 ChatCut 转录**。  
+- **听写在本机**，音频不上传；v1.1.0 没有云端听写。  
+- `verify` 验收默认要求：ChatCut 主台自动导出（有 `exportTaskId`）、积分前后不变、工作产物齐全、归档在 `成品\<片名>\`；手工拼的 mp4 不能冒充完成。  
+- `scripts/check-machine.ps1` 只读本机系统/软件状态，不联网、不读取你的素材、账号或密钥。  
+- 兼容旧版环境变量名（`DSH_FFMPEG_PATH`、`DSH_VIDEO_ARCHIVE_ROOT` 等）；正常使用只改安装目录的 `config.json`，或按 `-Workspace/-ArchiveRoot` 重装。  
 
 ---
 
-## 9. 许可
+## 10. 许可
 
-本仓库原创脚本、技能文本、安装/检测脚本与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。ChatCut、DeepSeek Harness、Qwen3-ASR、ffmpeg、Node.js 等第三方软件和模型归各自权利人，按各自许可使用；本项目与它们没有隶属或官方背书关系。
+本仓库原创脚本、技能文本、安装/检测脚本与文档采用 **MIT License**（见 [LICENSE](LICENSE)）。ChatCut、DeepSeek Harness、Codex、Claude Code、WorkBuddy、Qwen3-ASR、ffmpeg、Node.js 等第三方软件和模型归各自权利人，按各自许可使用；本项目与它们没有隶属或官方背书关系。

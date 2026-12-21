@@ -1,6 +1,12 @@
 # 测试记录与维护者回归
 
-## 已有自动/手工回归（v1.0.1 发布前）
+## v1.1.0 多 Agent 适配回归
+
+6. **预检不再要求 DSH**：`check-machine.ps1 -Json` 在作者机返回 `verdict=ready`、`agentsDetected=DSH,Codex,Claude Code,WorkBuddy`、`prerequisitesMissing=[]`；`checks` 的 Agent 一项为 `pass`，无 DSH 时为 `info`，不影响 verdict。
+7. **隔离安装多宿主**：`install.ps1 -Agents claude,workbuddy -SkillRoot <临时> -ClaudeSkillRoot <临时> -WorkBuddySkillRoot <临时>` 退出 0，`doctor` 全过；写出 3 份技能（公共 `.agents/skills`、Claude、WorkBuddy）+ 工作区 `AGENTS.md` 与 `CLAUDE.md`（内容相同），所有 `{{...}}` 占位符 0 残留，技能版本 1.1.0；真实用户 `~/.claude`、`~/.workbuddy` 未被测试写入。`-Agents generic` 只写 1 份公共技能、仍生成两份工作区规则。离线单测 PASS。
+8. **没有在真实 Claude Code / WorkBuddy / 豆包工作中逐一实跑完整剪辑**：适配路径按各 Agent 公共约定（公共 `~/.agents/skills`、Claude `~/.claude/skills`、WorkBuddy `~/.workbuddy/skills`）；核心 CLI 与 Claude/通用规则文件已在本机夹具验证。豆包工作没有已知标准 Skill 目录，只能按“能读写工作区并执行 PowerShell，让它先读 `AGENTS.md` + `SKILL.md`”使用，是否自动读文件/跑命令取决于该 Agent 版本。
+
+## 已有自动/手工回归（v1.0.x 发布前）
 
 1. **纯 Node 单测**（不需要模型/ffmpeg）：
    ```powershell
