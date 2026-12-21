@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "product": "dsh-video-hybrid",
+  "version": "1.0.0",
+  "supportedOs": {
+    "family": "Windows 10 / Windows 11",
+    "architecture": "x64",
+    "unsupported": ["Windows ARM64", "macOS", "Linux", "32-bit Windows"]
+  },
+  "minimum": {
+    "cpuPhysicalCores": 4,
+    "ramGB": 16,
+    "freeDiskGB": 10,
+    "gpuRequired": false
+  },
+  "experimental": {
+    "ramGB": 8,
+    "note": "8GB 内存可尝试但仅算试验性，不承诺流畅；同时开 DSH、ChatCut、浏览器和本地听写可能卡顿。"
+  },
+  "gpuAcceleration": {
+    "recommendedVramGB": 4,
+    "note": "不要求独立显卡。有可用显卡时自动加速（Qwen 默认同时启用 DirectML 编码器与 Vulkan 解码器，文档分项约 0.9GB + 2.5GB 显存）；没有或失败时自动退回 CPU 模式，较慢但可用。预检只能看显卡型号/估计显存，是否真正支持 Vulkan/DirectML 由安装后的听写自检验证。"
+  },
+  "software": {
+    "prerequisites": ["DSH", "ChatCut Desktop（登录免费账号）"],
+    "installerPrepares": ["Node.js 22+（缺失时下载便携版）", "ffmpeg + ffprobe 完整版", "Qwen3-ASR-1.7B + ForcedAligner-0.6B 模型与运行时"],
+    "downloadBytesApprox": 2300000000
+  },
+  "verdicts": {
+    "ready": "硬件达到承诺线，可安装；若缺 DSH/ChatCut 会另列缺项。",
+    "limited": "低于推荐底线（如 8GB 内存）或显卡/磁盘偏紧，只能算试验性/可能很慢，不建议承诺。",
+    "unsupported": "Windows x64 以外、内存低于 8GB，或空余磁盘不足 5GB，不能安装。"
+  }
+}

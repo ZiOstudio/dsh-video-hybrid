@@ -1,0 +1,273 @@
+﻿param(
+  [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'video-hybrid'),
+  [string]$SkillRoot = (Join-Path $env:USERPROFILE '.agents\skills'),
+  [string]$Workspace = (Join-Path $env:USERPROFILE 'Documents\video-hybrid-workspace'),
+  [string]$ArchiveRoot = (Join-Path $env:USERPROFILE 'Videos\video-hybrid'),
+  [string]$FfmpegBin = '',
+  [string]$QwenSourceDir = '',
+  [string]$NodeExe = '',
+  [switch]$Force,
+  [switch]$CheckOnly,
+  [switch]$Json
+)
+# install.ps1 —— video-hybrid Windows x64 安装器（不需要管理员；默认全装到当前用户目录）
+# 只做：复制套件 → 准备便携依赖（Node/ffmpeg/Qwen 运行时+模型）→ 写 config.json
+#       → 安装 DSH 技能（替换本机真实路径）→ 建工作区 AGENTS.md → 跑 doctor 体检。
+# 不安装/不修改 DSH 与 ChatCut Desktop 本体，不读取或上传素材。
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$script:log = New-Object System.Collections.ArrayList
+function Say([string]$msg) { [void]$script:log.Add($msg); if (-not $Json) { Write-Output $msg } }
+function Fail([string]$msg) { throw $msg }
+if ($CheckOnly) {
+  & (Join-Path $PSScriptRoot 'check-machine.ps1') -InstallPath $InstallRoot -Json:$Json
+  exit $LASTEXITCODE
+}
+try {
+  if ($PSVersionTable.PSVersion.Major -lt 5) { Fail('需要 PowerShell 5.1 或更新版本。') }
+  if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { Fail('v1.0 只支持 Windows 10/11 x64；检测到非 x64 Windows。') }
+  $req = Get-Content -LiteralPath (Join-Path $repoRoot 'requirements\hardware.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $precheck = & (Join-Path $PSScriptRoot 'check-machine.ps1') -InstallPath $InstallRoot -Json | ConvertFrom-Json
+  if (-not $precheck.canInstall) { Fail(($precheck.blockers -join '；') + '（先解决硬件/系统问题再安装）') }
+  Say "预检：$($precheck.verdictLabel)"
+
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  function Ensure-Dir([string]$p) { if (-not (Test-Path -LiteralPath $p)) { New-Item -ItemType Directory -Force -Path $p | Out-Null } }
+  function Download-To([string]$url, [string]$dest) {
+    Ensure-Dir (Split-Path -Parent $dest)
+    Say "下载：$url"
+    try { Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing -TimeoutSec 600 } catch { Fail "下载失败：$url`n$($_.Exception.Message)`n检查网络/代理后重试。" }
+    if (-not (Test-Path -LiteralPath $dest) -or (Get-Item -LiteralPath $dest).Length -lt 1) { Fail "下载结果为空：$url" }
+  }
+  function Expand-Zip([string]$zip, [string]$dest) {
+    Ensure-Dir $dest
+    $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
+    if ($tar) { & $tar.Source -xf $zip -C $dest; if ($LASTEXITCODE -ne 0) { Fail "解压失败：$zip" } }
+    else { Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force }
+  }
+  function Copy-Tree([string]$src, [string]$dst) {
+    if (-not (Test-Path -LiteralPath $src)) { Fail "缺少安装源：$src（请完整解压仓库后重试）" }
+    Ensure-Dir $dst
+    Copy-Item -Path (Join-Path $src '*') -Destination $dst -Recurse -Force
+  }
+
+  # ---------- 1) 复制套件本体（不含 .git / tests 可选也复制） ----------
+  Ensure-Dir $InstallRoot
+  $sameRoot = ([IO.Path]::GetFullPath($repoRoot).TrimEnd('\') -ieq [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\'))
+  if (-not $sameRoot) {
+    foreach ($part in @('tools', 'skills', 'docs', 'templates', 'requirements', 'scripts')) {
+      $s = Join-Path $repoRoot $part
+      if (Test-Path -LiteralPath $s) { Copy-Tree $s (Join-Path $InstallRoot $part) }
+    }
+    foreach ($f in @('README.md', 'LICENSE', 'AGENT_START_HERE.md', 'VERSION')) {
+      $s = Join-Path $repoRoot $f
+      if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $InstallRoot $f) -Force }
+    }
+  }
+  $toolsDir = Join-Path $InstallRoot 'tools\video'
+  Say "套件位置：$InstallRoot"
+
+  # ---------- 2) Node.js 22+（缺失/过旧则下载便携版到 deps\node） ----------
+  function Get-NodeMajor([string]$exe) {
+    try { $v = (& $exe --version 2>$null); if ($v -match '^v(\d+)') { return [int]$Matches[1] } } catch {}
+    return 0
+  }
+  $node = $null
+  if ($NodeExe) {
+    if (-not (Test-Path -LiteralPath $NodeExe)) { Fail "-NodeExe 不存在：$NodeExe" }
+    $node = (Resolve-Path -LiteralPath $NodeExe).Path
+  }
+  if (-not $node) {
+    $c = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c -and (Get-NodeMajor $c.Source) -ge 22) { $node = $c.Source }
+  }
+  if (-not $node) {
+    $portableNode = Join-Path $InstallRoot 'deps\node\node.exe'
+    if (Test-Path -LiteralPath $portableNode) { $node = $portableNode }
+  }
+  if (-not $node -and $NodeExe -and (Get-NodeMajor $NodeExe) -lt 22) { Fail "-NodeExe 是旧版 Node（需要 22+）：$NodeExe" }
+  if (-not $node) {
+    Say '本机没有 Node 22+，下载便携版 Node（不解压到系统目录）…'
+    $tmp = Join-Path $env:TEMP ("vh-node-" + [guid]::NewGuid().ToString('N'))
+    Ensure-Dir $tmp
+    try {
+      $index = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -TimeoutSec 60
+      $rel = $index | Where-Object { $_.lts -and ($_.files -contains 'win-x64-zip') } | Select-Object -First 1
+      if (-not $rel) { Fail '拿不到 Node LTS 版本列表（nodejs.org）' }
+      $ver = $rel.version
+      $zip = Join-Path $tmp "node-$ver-win-x64.zip"
+      Download-To "https://nodejs.org/dist/$ver/node-$ver-win-x64.zip" $zip
+      Expand-Zip $zip (Join-Path $tmp 'x')
+      $found = Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Recurse -Filter node.exe | Select-Object -First 1
+      if (-not $found) { Fail '便携 Node 解压后找不到 node.exe' }
+      $dstNode = Join-Path $InstallRoot 'deps\node'
+      Ensure-Dir $dstNode
+      Copy-Tree $found.DirectoryName $dstNode
+      $node = Join-Path $dstNode 'node.exe'
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  if ((Get-NodeMajor $node) -lt 22) { Fail "Node 版本低于 22：$node" }
+  Say "Node：$node"
+
+  # ---------- 3) ffmpeg + ffprobe（用已有或下载 gyan.dev essentials 完整构建） ----------
+  $ffmpeg = $null; $ffprobe = $null
+  if ($FfmpegBin) {
+    $d = $FfmpegBin
+    if (Test-Path -LiteralPath $d -PathType Leaf) { $d = Split-Path -Parent $d }
+    $f1 = Join-Path $d 'ffmpeg.exe'; $f2 = Join-Path $d 'ffprobe.exe'
+    if ((Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath $f2)) { $ffmpeg = $f1; $ffprobe = $f2 }
+    else { Fail "-FfmpegBin 目录里要同时有 ffmpeg.exe 与 ffprobe.exe：$d" }
+  }
+  if (-not $ffmpeg) {
+    $c1 = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    $c2 = Get-Command ffprobe.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c1 -and $c2) {
+      $vout = (& $c1.Source -version 2>$null | Out-String)
+      if ($vout -match '--enable-libass') { $ffmpeg = $c1.Source; $ffprobe = $c2.Source }
+    }
+  }
+  if (-not $ffmpeg) {
+    $local = Join-Path $InstallRoot 'deps\ffmpeg\bin\ffmpeg.exe'
+    if (Test-Path -LiteralPath $local) { $ffmpeg = $local; $ffprobe = Join-Path $InstallRoot 'deps\ffmpeg\bin\ffprobe.exe' }
+  }
+  if (-not $ffmpeg) {
+    Say '下载 ffmpeg + ffprobe（gyan.dev essentials，带 libass）…'
+    $tmp = Join-Path $env:TEMP ("vh-ff-" + [guid]::NewGuid().ToString('N'))
+    Ensure-Dir $tmp
+    try {
+      $zip = Join-Path $tmp 'ffmpeg.zip'
+      Download-To 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' $zip
+      Expand-Zip $zip (Join-Path $tmp 'x')
+      $f1 = Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+      $f2 = Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Recurse -Filter ffprobe.exe | Select-Object -First 1
+      if (-not $f1 -or -not $f2) { Fail 'ffmpeg 压缩包解压后找不到 ffmpeg.exe/ffprobe.exe' }
+      $dst = Join-Path $InstallRoot 'deps\ffmpeg\bin'
+      Ensure-Dir $dst
+      Copy-Item -LiteralPath $f1.FullName -Destination (Join-Path $dst 'ffmpeg.exe') -Force
+      Copy-Item -LiteralPath $f2.FullName -Destination (Join-Path $dst 'ffprobe.exe') -Force
+      $ffmpeg = Join-Path $dst 'ffmpeg.exe'; $ffprobe = Join-Path $dst 'ffprobe.exe'
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  Say "ffmpeg：$ffmpeg"
+
+  # ---------- 4) 本地千问听写（运行时 + 6 个模型文件，总计约 2.3GB） ----------
+  $modelFiles = @('qwen3_asr_encoder_frontend.int4.onnx','qwen3_asr_encoder_backend.int4.onnx','qwen3_asr_llm.q4_k.gguf','qwen3_aligner_encoder_frontend.int4.onnx','qwen3_aligner_encoder_backend.int4.onnx','qwen3_aligner_llm.q4_k.gguf')
+  $qwenExe = $null; $qwenModelDir = $null
+  if ($QwenSourceDir) {
+    $src = (Resolve-Path -LiteralPath $QwenSourceDir).Path
+    if (Test-Path -LiteralPath (Join-Path $src 'transcribe.exe')) { $rt = $src } else { $rt = Join-Path $src 'Qwen3-ASR-Transcribe' }
+    if (-not (Test-Path -LiteralPath (Join-Path $rt 'transcribe.exe'))) { Fail "-QwenSourceDir 找不到 transcribe.exe（应在 ...\\Qwen3-ASR-Transcribe\\ 或其上级）：$QwenSourceDir" }
+    $qwenExe = Join-Path $rt 'transcribe.exe'; $qwenModelDir = Join-Path $rt 'model'
+  }
+  if (-not $qwenExe) {
+    $std = Join-Path $InstallRoot 'deps\qwen\Qwen3-ASR-Transcribe'
+    if (Test-Path -LiteralPath (Join-Path $std 'transcribe.exe')) { $qwenExe = Join-Path $std 'transcribe.exe'; $qwenModelDir = Join-Path $std 'model' }
+  }
+  if ($qwenExe -and -not (@($modelFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $qwenModelDir $_)) }).Count -eq 0)) {
+    if ($QwenSourceDir) { Fail "-QwenSourceDir 的 model 目录缺模型文件：$qwenModelDir" }
+    $qwenExe = $null; $qwenModelDir = $null
+  }
+  if (-not $qwenExe) {
+    Say '下载 Qwen3-ASR-1.7B + ForcedAligner 模型与预编译运行时（约 2.3GB，请耐心等）…'
+    $dl = Join-Path $InstallRoot 'deps\_downloads'
+    $tmp = Join-Path $env:TEMP ("vh-qwen-" + [guid]::NewGuid().ToString('N'))
+    Ensure-Dir $dl; Ensure-Dir $tmp
+    try {
+      $base = 'https://github.com/HaujetZhao/Qwen3-ASR-GGUF/releases/download'
+      $rtZip = Join-Path $dl 'Qwen3-ASR-Transcribe-20260223.zip'
+      $asrZip = Join-Path $dl 'Qwen3-ASR-1.7B-gguf.zip'
+      $alignZip = Join-Path $dl 'Qwen3-ForceAligner-0.6B-gguf.zip'
+      if (-not (Test-Path -LiteralPath $rtZip)) { Download-To "$base/v0.1/Qwen3-ASR-Transcribe-20260223.zip" $rtZip }
+      if (-not (Test-Path -LiteralPath $asrZip)) { Download-To "$base/models/Qwen3-ASR-1.7B-gguf.zip" $asrZip }
+      if (-not (Test-Path -LiteralPath $alignZip)) { Download-To "$base/models/Qwen3-ForceAligner-0.6B-gguf.zip" $alignZip }
+      # 先解压运行时，找到 transcribe.exe 所在目录
+      $exDir = Join-Path $tmp 'runtime'
+      Expand-Zip $rtZip $exDir
+      $exeFound = Get-ChildItem -LiteralPath $exDir -Recurse -Filter transcribe.exe | Select-Object -First 1
+      if (-not $exeFound) { Fail '运行时压缩包里找不到 transcribe.exe' }
+      $std = Join-Path $InstallRoot 'deps\qwen\Qwen3-ASR-Transcribe'
+      Ensure-Dir $std
+      Copy-Item -Path (Join-Path $exeFound.DirectoryName '*') -Destination $std -Recurse -Force
+      Ensure-Dir (Join-Path $std 'model')
+      # 模型两个包分别解压，把六个目标文件收进 model
+      foreach ($z in @($asrZip, $alignZip)) {
+        $mx = Join-Path $tmp ([IO.Path]::GetFileNameWithoutExtension($z))
+        Expand-Zip $z $mx
+        foreach ($want in $modelFiles) {
+          $hit = Get-ChildItem -LiteralPath $mx -Recurse -Filter $want -File | Select-Object -First 1
+          if ($hit) { Copy-Item -LiteralPath $hit.FullName -Destination (Join-Path $std 'model' $want) -Force }
+        }
+        Remove-Item -LiteralPath $mx -Recurse -Force -ErrorAction SilentlyContinue
+      }
+      $missing = @($modelFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $std 'model' $_) ) })
+      if ($missing.Count -gt 0) { Fail ('模型包解压后仍缺：' + ($missing -join '、') + '（可手动从上游 release 下载后重试）') }
+      $qwenExe = Join-Path $std 'transcribe.exe'
+      $qwenModelDir = Join-Path $std 'model'
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  Say "本地千问：$qwenExe"
+  Say "模型目录：$qwenModelDir"
+  $qwenRoot = Split-Path -Parent $qwenExe
+
+  # ---------- 5) 写 config.json ----------
+  Ensure-Dir $ArchiveRoot
+  $config = [ordered]@{
+    schemaVersion = 1
+    archiveRoot = [IO.Path]::GetFullPath($ArchiveRoot)
+    ffmpegPath = [IO.Path]::GetFullPath($ffmpeg)
+    ffprobePath = [IO.Path]::GetFullPath($ffprobe)
+    qwenRoot = [IO.Path]::GetFullPath($qwenRoot)
+    qwenExe = [IO.Path]::GetFullPath($qwenExe)
+    qwenModelDir = [IO.Path]::GetFullPath($qwenModelDir)
+    qwenDevice = 'auto'
+  }
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllText((Join-Path $InstallRoot 'config.json'), ($config | ConvertTo-Json -Depth 5), $utf8NoBom)
+
+  # ---------- 6) 安装 DSH 技能（把占位符替换为本机真实路径） ----------
+  $skillSrc = Join-Path $InstallRoot 'skills\video-hybrid\SKILL.md'
+  if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
+  $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
+  $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', '1.0.0')
+  Ensure-Dir (Join-Path $SkillRoot 'video-hybrid')
+  $skillTarget = Join-Path $SkillRoot 'video-hybrid\SKILL.md'
+  if (Test-Path -LiteralPath $skillTarget) { Copy-Item -LiteralPath $skillTarget -Destination ($skillTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }
+  [IO.File]::WriteAllText($skillTarget, $skillText, $utf8NoBom)
+  Say "DSH 技能：$skillTarget"
+
+  # ---------- 7) 建专用工作区（默认新建；已有别人的 AGENTS.md 会先备份再覆盖） ----------
+  Ensure-Dir $Workspace
+  $agentsTpl = Join-Path $InstallRoot 'templates\AGENTS.md'
+  if (-not (Test-Path -LiteralPath $agentsTpl)) { $agentsTpl = Join-Path $repoRoot 'templates\AGENTS.md' }
+  $agentsText = [IO.File]::ReadAllText($agentsTpl, $utf8NoBom)
+  $agentsText = $agentsText.Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{NODE_EXE}}', $node).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace))
+  $agentsTarget = Join-Path $Workspace 'AGENTS.md'
+  if ((Test-Path -LiteralPath $agentsTarget) -and ((Get-Content -LiteralPath $agentsTarget -Raw -Encoding UTF8) -ne $agentsText)) {
+    Copy-Item -LiteralPath $agentsTarget -Destination ($agentsTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+  }
+  [IO.File]::WriteAllText($agentsTarget, $agentsText, $utf8NoBom)
+  Say "工作区规则：$agentsTarget"
+
+  # ---------- 8) doctor 体检 ----------
+  $env:VIDEO_HYBRID_CONFIG = Join-Path $InstallRoot 'config.json'
+  $env:VIDEO_HYBRID_SKILL_PATH = $skillTarget
+  Say ''
+  Say '—— 安装完成，开始体检 ——'
+  $docOut = & $node (Join-Path $toolsDir 'doctor.mjs') 2>&1
+  $docCode = $LASTEXITCODE
+  if (-not $Json) { $docOut | ForEach-Object { Write-Output $_ } }
+  Say ''
+  if ($docCode -eq 0) {
+    Say "安装成功。下一步：用 DSH 打开工作区 $Workspace，说「剪一下」，按提示做。"
+  } else {
+    Say "套件已安装，但体检还有未通过项（见上）。补齐后重跑：`"$node`" `"$toolsDir\doctor.mjs`""
+  }
+  if ($Json) {
+    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; workspace = $Workspace; archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
+  }
+  exit $docCode
+} catch {
+  $msg = $_.Exception.Message
+  if ($Json) { [ordered]@{ ok = $false; error = $msg; log = @($script:log) } | ConvertTo-Json -Depth 6 } else { Write-Error $msg }
+  exit 1
+}

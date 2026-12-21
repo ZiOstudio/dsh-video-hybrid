@@ -1,0 +1,40 @@
+# 测试记录与维护者回归
+
+## 已有自动/手工回归（v1.0.0 发布前）
+
+1. **纯 Node 单测**（不需要模型/ffmpeg）：
+   ```powershell
+   node tests\test-adapter.mjs
+   ```
+   覆盖：Qwen 字级结果 → whisper 兼容词块（英文合词、语气词独立、标点归并、3 字排列、分段）；配置层；硬件门槛数值。
+
+2. **安装器隔离实测**（本机已有 ffmpeg/Qwen 资产，用参数复用，不下载 2.3GB）：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 `
+     -InstallRoot <临时>\app -SkillRoot <临时>\skills -Workspace <临时>\workspace `
+     -ArchiveRoot <临时>\archive -NodeExe "<node.exe>" `
+     -FfmpegBin "<ffmpeg bin>" -QwenSourceDir "<包含 Qwen3-ASR-Transcribe 的目录>" -Json
+   ```
+   结果：退出 0；技能与工作区里的 `{{NODE_EXE}}/{{TOOLS_DIR}}/{{ARCHIVE_ROOT}}/{{WORKSPACE}}` 全部替换为本机路径，无残留占位符；`doctor` 14 项全过。
+   **下载全新依赖的分支**（无现成 Node/ffmpeg/模型）：URL 与 release 资产已核对；建议发布前在一台干净 Windows 10/11 虚拟机上完整跑一次并记录（本机测试用已有资产，未重复下 2.3GB）。
+
+3. **便携版真实落盘验收**（安装后的 app 工具 + 临时归档根）：
+   - `hybrid.mjs prepare` 原片 → 本地素材副本 + `archive\视频原素材\<片名>\`；
+   - `hybrid.mjs full` 夹具 → `archive\成品\移植自检\移植自检-v1.mp4` + `-交付说明.md`；
+   - `verify` 不带 `--allow-fallback` → 退出 1、`route=local-fallback`；
+   - `verify --allow-fallback` → 退出 0、`archiveStatus=archived`、无 errors。
+
+4. **Qwen 纯 Node 适配器**：
+   - 与旧 Python `chars_to_whisper` 在同一组输入上文本/词块/时间一致（忽略 JSON 属性顺序/数字 0 vs 0.0 格式）。
+   - 真实生成 10 秒中文 TTS WAV，强制 `--device cpu` 调预编译 `transcribe.exe`：输出 `text=大家好，今天我们来测试本地语音识别。这是一条测试视频。`、2 段、27 字级时间戳，`deviceUsed=cpu`，约 11.8 秒。说明**无独显 CPU 模式真实可跑**。
+   - 注：在 DSH 某些受限沙箱目录里 PyInstaller exe 写 txt 可能被拦截（PermissionError）；在普通用户目录/voice-pipeline data 下正常。真正安装到用户 `%LOCALAPPDATA%`、工作区/素材目录可写；若遇 PermissionError，把工作目录放到普通可写文件夹或检查杀软/受控文件夹访问。
+
+5. **预检脚本**：
+   - 实机：`verdict=ready`、`canInstall=true`，检测 Win11 x64、22 核、64GB、26GB 空余、AMD GPU、Node、ffmpeg、DSH、ChatCut MCP；本地千问标为 `installable`。
+   - 说明：硬件不足/非 x64/8GB 的 `limited` 分支目前靠脚本逻辑与 JSON 标准保证，未在真实低配/ARM 机器上跑；发布后欢迎 Issue 报告。
+
+## 未在发布前验证（明确边界）
+
+- 没有第二台全新电脑的完整从零下载（Node+ffmpeg+2.3GB 模型）到 ChatCut 手动登录/真实导出全流程；本机已用合成夹具验证 ChatCut 桥、`verify` 门禁（ChatCut 积分 3→3、本地导出 1080p）。
+- 真实双机位素材同步/包装需第一条真实素材自然验证；预检不等于最终 GPU 加速保证。
+- v1.0 不含云端听写，不含麦田发布。
