@@ -3,13 +3,12 @@
   [string]$SkillRoot = (Join-Path $env:USERPROFILE '.agents\skills'),
   [string]$ClaudeSkillRoot = (Join-Path $env:USERPROFILE '.claude\skills'),
   [string]$WorkBuddySkillRoot = (Join-Path $env:USERPROFILE '.workbuddy\skills'),
-  [string]$Workspace = (Join-Path $env:USERPROFILE 'Documents\video-hybrid-workspace'),
-  [string]$ArchiveRoot = (Join-Path $env:USERPROFILE 'Videos\video-hybrid'),
+  [string]$Workspace = '',
+  [string]$ArchiveRoot = '',
   [string]$FfmpegBin = '',
   [string]$QwenSourceDir = '',
   [string]$NodeExe = '',
-  [ValidateSet('auto', 'cpu', 'gpu')]
-  [string]$QwenDevice = 'auto',
+  [string]$QwenDevice = '',
   [string[]]$Agents = @('auto'),
   [switch]$Force,
   [switch]$CheckOnly,
@@ -31,7 +30,27 @@ if ($CheckOnly) {
 }
 try {
   if ($PSVersionTable.PSVersion.Major -lt 5) { Fail('需要 PowerShell 5.1 或更新版本。') }
-  if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { Fail('v1.0 只支持 Windows 10/11 x64；检测到非 x64 Windows。') }
+  if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { Fail('本套件只支持 Windows 10/11 x64；检测到非 x64 Windows。') }
+  # 重跑安装器＝更新：未显式传的目录/设备/依赖优先沿用已有 config.json，避免更新时把自定义配置冲回默认值。
+  $existingConfig = $null
+  $existingConfigPath = Join-Path $InstallRoot 'config.json'
+  if (Test-Path -LiteralPath $existingConfigPath) {
+    try { $existingConfig = [IO.File]::ReadAllText($existingConfigPath, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $existingConfig = $null }
+  }
+  if (-not $Workspace) {
+    if ($existingConfig -and $existingConfig.workspace) { $Workspace = [string]$existingConfig.workspace }
+    else { $Workspace = Join-Path $env:USERPROFILE 'Documents\video-hybrid-workspace' }
+  }
+  if (-not $ArchiveRoot) {
+    if ($existingConfig -and $existingConfig.archiveRoot) { $ArchiveRoot = [string]$existingConfig.archiveRoot }
+    else { $ArchiveRoot = Join-Path $env:USERPROFILE 'Videos\video-hybrid' }
+  }
+  if (-not $QwenDevice) {
+    if ($existingConfig -and $existingConfig.qwenDevice) { $QwenDevice = [string]$existingConfig.qwenDevice }
+    else { $QwenDevice = 'auto' }
+  }
+  $QwenDevice = $QwenDevice.ToLower()
+  if ($QwenDevice -notin @('auto', 'cpu', 'gpu')) { Fail "-QwenDevice 只能是 auto / cpu / gpu；收到：$QwenDevice" }
   $req = Get-Content -LiteralPath (Join-Path $repoRoot 'requirements\hardware.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $precheck = & (Join-Path $PSScriptRoot 'check-machine.ps1') -InstallPath $InstallRoot -Json | ConvertFrom-Json
   if (-not $precheck.canInstall) { Fail(($precheck.blockers -join '；') + '（先解决硬件/系统问题再安装）') }
@@ -124,6 +143,13 @@ try {
     if ((Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath $f2)) { $ffmpeg = $f1; $ffprobe = $f2 }
     else { Fail "-FfmpegBin 目录里要同时有 ffmpeg.exe 与 ffprobe.exe：$d" }
   }
+  if (-not $ffmpeg -and $existingConfig -and $existingConfig.ffmpegPath -and $existingConfig.ffprobePath) {
+    $oldFf = [string]$existingConfig.ffmpegPath; $oldFp = [string]$existingConfig.ffprobePath
+    if ((Test-Path -LiteralPath $oldFf) -and (Test-Path -LiteralPath $oldFp)) {
+      $ffmpeg = $oldFf; $ffprobe = $oldFp
+      Say "复用已有 ffmpeg/ffprobe 配置：$ffmpeg"
+    }
+  }
   if (-not $ffmpeg) {
     $c1 = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
     $c2 = Get-Command ffprobe.exe -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -164,6 +190,14 @@ try {
     if (Test-Path -LiteralPath (Join-Path $src 'transcribe.exe')) { $rt = $src } else { $rt = Join-Path $src 'Qwen3-ASR-Transcribe' }
     if (-not (Test-Path -LiteralPath (Join-Path $rt 'transcribe.exe'))) { Fail "-QwenSourceDir 找不到 transcribe.exe（应在 ...\\Qwen3-ASR-Transcribe\\ 或其上级）：$QwenSourceDir" }
     $qwenExe = Join-Path $rt 'transcribe.exe'; $qwenModelDir = Join-Path $rt 'model'
+  }
+  if (-not $qwenExe -and $existingConfig -and $existingConfig.qwenExe -and $existingConfig.qwenModelDir) {
+    $oldQe = [string]$existingConfig.qwenExe; $oldQm = [string]$existingConfig.qwenModelDir
+    $oldQmMissing = @($modelFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $oldQm $_)) })
+    if ((Test-Path -LiteralPath $oldQe) -and $oldQmMissing.Count -eq 0) {
+      $qwenExe = $oldQe; $qwenModelDir = $oldQm
+      Say "复用已有本地千问配置：$qwenExe"
+    }
   }
   if (-not $qwenExe) {
     $std = Join-Path $InstallRoot 'deps\qwen\Qwen3-ASR-Transcribe'
@@ -219,6 +253,7 @@ try {
   Ensure-Dir $ArchiveRoot
   $config = [ordered]@{
     schemaVersion = 1
+    workspace = [IO.Path]::GetFullPath($Workspace)
     archiveRoot = [IO.Path]::GetFullPath($ArchiveRoot)
     ffmpegPath = [IO.Path]::GetFullPath($ffmpeg)
     ffprobePath = [IO.Path]::GetFullPath($ffprobe)
@@ -235,7 +270,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.1.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.2.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
@@ -262,19 +297,40 @@ try {
   if ($wantClaude) { [void](Install-SkillCopy $ClaudeSkillRoot 'Claude Code') }
   if ($wantWorkBuddy) { [void](Install-SkillCopy $WorkBuddySkillRoot 'WorkBuddy') }
 
-  # ---------- 7) 建专用工作区（默认新建；已有规则文件会先备份再覆盖） ----------
+  # ---------- 7) 建专用工作区（已有别人的 AGENTS.md/CLAUDE.md 保留原文，以带标记的块追加/更新） ----------
   Ensure-Dir $Workspace
   $agentsTpl = Join-Path $InstallRoot 'templates\AGENTS.md'
   if (-not (Test-Path -LiteralPath $agentsTpl)) { $agentsTpl = Join-Path $repoRoot 'templates\AGENTS.md' }
   $agentsText = [IO.File]::ReadAllText($agentsTpl, $utf8NoBom)
   $agentsText = $agentsText.Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{NODE_EXE}}', $node).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{SKILL_FILE}}', $skillTarget)
+  $ruleStart = '<!-- video-hybrid:start -->'
+  $ruleEnd = '<!-- video-hybrid:end -->'
+  $ruleBlock = $ruleStart + "`n" + $agentsText.TrimEnd() + "`n" + $ruleEnd
   $workspaceRules = @()
   foreach ($ruleName in @('AGENTS.md', 'CLAUDE.md')) {
     $ruleTarget = Join-Path $Workspace $ruleName
-    if ((Test-Path -LiteralPath $ruleTarget) -and ((Get-Content -LiteralPath $ruleTarget -Raw -Encoding UTF8) -ne $agentsText)) {
-      Copy-Item -LiteralPath $ruleTarget -Destination ($ruleTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+    $oldText = if (Test-Path -LiteralPath $ruleTarget) { [IO.File]::ReadAllText($ruleTarget, [Text.Encoding]::UTF8) } else { $null }
+    if ($null -eq $oldText -or [string]::IsNullOrWhiteSpace($oldText)) {
+      $newText = $ruleBlock
+    } elseif ($oldText -eq $ruleBlock -or $oldText -eq $agentsText) {
+      $newText = $oldText
+    } elseif ($oldText.Contains($ruleStart) -and $oldText.Contains($ruleEnd)) {
+      $sIdx = $oldText.IndexOf($ruleStart); $eIdx = $oldText.IndexOf($ruleEnd, $sIdx)
+      if ($eIdx -gt $sIdx) { $newText = $oldText.Substring(0, $sIdx) + $ruleBlock + $oldText.Substring($eIdx + $ruleEnd.Length) }
+      else { $newText = $oldText.TrimEnd() + "`n`n" + $ruleBlock + "`n" }
+    } elseif ($oldText -match '^# 剪辑工作区 —' -and $oldText.Contains('video-hybrid')) {
+      # 认得出是本套件旧版生成的独立规则（v1.0/v1.1），整体升级成带标记块
+      $newText = $ruleBlock
+    } else {
+      # 别人的工作区规则：原文一个字节不动，只追加带标记的 video-hybrid 段落
+      $newText = $oldText.TrimEnd() + "`n`n" + $ruleBlock + "`n"
     }
-    [IO.File]::WriteAllText($ruleTarget, $agentsText, $utf8NoBom)
+    if ($newText -ne $oldText) {
+      if ($null -ne $oldText) {
+        Copy-Item -LiteralPath $ruleTarget -Destination ($ruleTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+      }
+      [IO.File]::WriteAllText($ruleTarget, $newText, $utf8NoBom)
+    }
     $workspaceRules += $ruleTarget
     Say "工作区规则：$ruleTarget"
   }

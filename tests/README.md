@@ -1,5 +1,10 @@
 # 测试记录与维护者回归
 
+## v1.2.0 安全更新回归
+
+9. **已有工作区不覆盖**：临时工作区预置别人的 `AGENTS.md`（含“别乱改我的东西”）和 `CLAUDE.md`（含“keep me”）后安装，退出 0；两份原文都保留，本套件规则作为 `<!-- video-hybrid:start -->…<!-- video-hybrid:end -->` 块追加，各出现 1 次；原文件各自备份 `.bak-时间`（共 2 个备份），`doctor` 全过。
+10. **重跑安装器不冲掉自定义配置**：首次隔离安装用 `-Workspace/-ArchiveRoot/-QwenDevice cpu/-FfmpegBin/-QwenSourceDir`；第二次只传 `-InstallRoot/-SkillRoot/-Agents generic`，退出 0、`doctorExit=0`；日志出现复用已有 ffmpeg/ffprobe 与本地千问配置；`config.json` 保留原 `workspace`、`archiveRoot`、`qwenDevice=cpu`、外部 ffmpeg/Qwen 路径；工作区原文仍在、标记块仍各 1 次、无新增备份，技能版本 1.2.0。
+
 ## v1.1.0 多 Agent 适配回归
 
 6. **预检不再要求 DSH**：`check-machine.ps1 -Json` 在作者机返回 `verdict=ready`、`agentsDetected=DSH,Codex,Claude Code,WorkBuddy`、`prerequisitesMissing=[]`；`checks` 的 Agent 一项为 `pass`，无 DSH 时为 `info`，不影响 verdict。

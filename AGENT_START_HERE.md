@@ -46,7 +46,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 | `verdict` | `ready` 硬件达到承诺线；`limited` 低于推荐线、只算试验性；`unsupported` 不适合/不支持 |
 | `canInstall` | `true` 才可进入安装；`false` 不要安装 |
 | `hardware` | 系统、CPU 核数、内存、显卡（厂商/真实显存）、安装盘空余 |
-| `checks[]` | 每项 `status`: `pass` 通过 / `warn` 偏紧或仅试验 / `fail` 硬伤 / `installable` 安装器可自动准备 / `prerequisite` 需用户自行安装 / `info` 仅提示（不算问题） |
+| `checks[]` | 每项 `status`: `pass` 通过 / `warn` 偏紧或仅试验 / `fail` 硬伤 / `installable` 安装器可自动准备 / `prerequisite` 需用户自行安装 / `info` 仅提示（不算问题；没有检测到常见 Agent 配置目录时出现） |
 | `blockers[]` | 不满足的硬条件 |
 | `prerequisitesMissing[]` | 缺 ChatCut Desktop 等前置条件；**DSH 不在必需项里** |
 | `installable[]` | 安装器会自动准备的东西（如 Node、ffmpeg、Qwen 模型约 2.3GB） |
@@ -70,6 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 ## 如果用户随后让你安装
 
 - 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；本机检测到 `.claude` / `.workbuddy` 时也会装专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。
+- 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / Qwen 路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。
 - 只有用户明确指定时，才加 `-Agents claude,workbuddy` 或 `-Agents generic` 等参数；不要改用户现有的其他技能、规则或 ChatCut 设置。
 - 装完执行安装器自带的 `doctor` 体检；有未通过项如实转告用户，不要声称全部就绪。
 
