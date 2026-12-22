@@ -70,6 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 ## 如果用户随后让你安装
 
 - 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；本机检测到 `.claude` / `.workbuddy` 时也会装专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。
+- 同时把新手完整样式流程卡写到工作区 `新手完整样式流程.md`：默认只停第 4 步校字幕、第 6 步 ChatCut 包装；同一流程已内置于已安装技能与 `AGENTS.md`/`CLAUDE.md`，每步用 ASCII 进度条汇报。
 - 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / Qwen 路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。
 - 只有用户明确指定时，才加 `-Agents claude,workbuddy` 或 `-Agents generic` 等参数；不要改用户现有的其他技能、规则或 ChatCut 设置。
 - 装完执行安装器自带的 `doctor` 体检；有未通过项如实转告用户，不要声称全部就绪。

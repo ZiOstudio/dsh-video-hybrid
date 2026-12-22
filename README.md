@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.5.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.6.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -79,7 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 - 套件与依赖：`%LOCALAPPDATA%\video-hybrid\`
 - 公共技能：`%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`（DSH / Codex 等共用）
 - 检测到 `.claude` / `.workbuddy` 时，额外写对应专属技能；不存在的目录不会硬建
-- 专用工作区：`%USERPROFILE%\Documents\video-hybrid-workspace\`（自动写好 `AGENTS.md` **和** `CLAUDE.md`）
+- 专用工作区：`%USERPROFILE%\Documents\video-hybrid-workspace\`（自动写好 `AGENTS.md`、`CLAUDE.md` 和 **`新手完整样式流程.md`**；规则与技能正文都内置同一套流程，不是只多放一份说明书）
 - 成品与原片归档：`%USERPROFILE%\Videos\video-hybrid\`（`成品\<片名>\`、`视频原素材\<片名>\`）
 
 常用参数：
@@ -116,6 +116,27 @@ node "$env:LOCALAPPDATA\video-hybrid\tools\video\doctor.mjs"
 ## 6. 第一次剪片：你只做三件事
 
 **你负责：交素材 → 校字幕 → 看片点头；Agent 负责跑腿和质检；ChatCut 是包装剪辑台。**
+
+### 新手默认：完整样式流，只停两次（v1.6）
+
+默认按 **新手完整样式版** 走：第 4 步校字幕、第 6 步 ChatCut 包装由你亲手做，其余 Agent 自动；每完成一步用 ASCII 进度条打卡并告诉你下一步谁做什么。完整可复制流程卡在 `templates/BEGINNER_STYLE_FLOW.md`，安装后也在工作区 `新手完整样式流程.md`。
+
+```text
+[ ] 1/8 接单确认：原片、片名、可选稿子、这次默认做到哪一步
+[ ] 2/8 原片备份：本地副本 + 归档目录底档
+[ ] 3/8 本地听写、自动切气口、出字幕初稿
+[ ] 4/8 校字幕（你）            ← 停①
+[ ] 5/8 送进 ChatCut（Agent；送完明确告诉你）
+[ ] 6/8 ChatCut 包装（你）      ← 停②
+[ ] 7/8 本地导出 1080p、交付说明、归档（Agent）
+[ ] 8/8 verify 验收、交片（Agent）
+```
+
+- 开工先列全流程、显示 `[--------] 0/8`；完成 1–3 后停在 `[###-----] 3/8`，请你在 `工作\<片名>\subs-draft.srt` 校字幕。**等你说「字幕校好了」才送进 ChatCut。**  
+- 你说“字幕校好了”后，Agent 自动做第 5 步 `build`，明确通知“已送进 ChatCut”，停在 `[#####---] 5/8`；你在 ChatCut 里玩字幕样式、小样模板、小窗、音乐等，或口述让 Agent 经本地 MCP 代调。**等你说「调好了 / 可以导出」才导出。**  
+- 你确认后 Agent 自动做 7–8 步：本地导出、交付说明、归档、verify，回报验收结果与成片路径；你只看片，要改就回 ChatCut 再出 v2。  
+- **默认执行**：你可在发素材时说“默认做到校字幕 / 送进 ChatCut / 导出交付”，Agent 直接做到该步再停。跨过第 4 步会标注“字幕由 Agent 代校”；跨过第 6 步且你未给包装要求时按素净默认版，并说明没做额外包装。审美、付费、异常或终点含糊时仍先停下提醒。  
+- 上面每一项都写进公共 `SKILL.md`、工作区 `AGENTS.md`/`CLAUDE.md` 和安装器；不是只上传一份没人读的模板。详见 [templates/BEGINNER_STYLE_FLOW.md](templates/BEGINNER_STYLE_FLOW.md)。
 
 1. 打开你的 Agent（DSH / Codex / Claude Code / WorkBuddy / 其他能读工作区的 Agent），进入工作区 `%USERPROFILE%\Documents\video-hybrid-workspace\`（或自定义 `-Workspace`）。
 2. 把录好的视频路径、片名发给它，说一句：**「按 video-hybrid 剪一下，片名《……》，素材在 ……」**。有口播稿就一起给。  
@@ -154,6 +175,7 @@ scripts/download-utils.ps1  大文件下载：.part 续传、zip 完整性校验
 tools/video/                14 个纯 Node 剪辑脚本 + chatcut-compat.json（无 npm 依赖、不依赖 DSH 插件）
 skills/video-hybrid/        SKILL.md 模板（安装时替换本机真实路径）
 templates/AGENTS.md         工作区硬规则模板（生成 AGENTS.md 与 CLAUDE.md）
+templates/BEGINNER_STYLE_FLOW.md  新手完整样式流程卡（安装器复制到工作区；要点同时写入 SKILL/AGENTS）
 docs/                       快速上手、流程说明、双机位、故障排查、更新卸载
 tests/                      回归测试记录与离线单测
 LICENSE                     MIT（原创代码；第三方保留各自许可）

@@ -258,7 +258,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.5.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.6.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
@@ -322,6 +322,18 @@ try {
     $workspaceRules += $ruleTarget
     Say "工作区规则：$ruleTarget"
   }
+  # 新手完整样式流程卡：装进工作区，跟技能/规则一起生效；已有内容不同先备份
+  $flowTpl = Join-Path $InstallRoot 'templates\BEGINNER_STYLE_FLOW.md'
+  if (-not (Test-Path -LiteralPath $flowTpl)) { $flowTpl = Join-Path $repoRoot 'templates\BEGINNER_STYLE_FLOW.md' }
+  if (-not (Test-Path -LiteralPath $flowTpl)) { Fail '缺少 templates\BEGINNER_STYLE_FLOW.md（新手流程卡），请用完整仓库重新安装' }
+  $flowText = [IO.File]::ReadAllText($flowTpl, $utf8NoBom)
+  $flowTarget = Join-Path $Workspace '新手完整样式流程.md'
+  $oldFlow = if (Test-Path -LiteralPath $flowTarget) { [IO.File]::ReadAllText($flowTarget, [Text.Encoding]::UTF8) } else { $null }
+  if ($oldFlow -ne $flowText) {
+    if ($null -ne $oldFlow) { Copy-Item -LiteralPath $flowTarget -Destination ($flowTarget + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }
+    [IO.File]::WriteAllText($flowTarget, $flowText, $utf8NoBom)
+  }
+  Say "新手流程卡：$flowTarget"
 
   # ---------- 8) doctor 体检 ----------
   $env:VIDEO_HYBRID_CONFIG = Join-Path $InstallRoot 'config.json'
@@ -333,12 +345,12 @@ try {
   if (-not $Json) { $docOut | ForEach-Object { Write-Output $_ } }
   Say ''
   if ($docCode -eq 0) {
-    Say "安装成功。下一步：用你的 Agent（DSH / Codex / Claude Code / WorkBuddy / 其他能读写本机文件的 Agent）打开工作区 $Workspace，说「剪一下」，按提示做。"
+    Say "安装成功。下一步：先看 $flowTarget（新手默认只停第4校字幕、第6 ChatCut包装），再用你的 Agent（DSH / Codex / Claude Code / WorkBuddy / 其他能读写本机文件的 Agent）打开工作区 $Workspace，说「剪一下」，按提示做。"
   } else {
     Say "套件已安装，但体检还有未通过项（见上）。补齐后重跑：`"$node`" `"$toolsDir\doctor.mjs`""
   }
   if ($Json) {
-    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; skills = @($installedSkills); agentsRequested = @($agentList); workspace = $Workspace; workspaceRules = @($workspaceRules); archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
+    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; skills = @($installedSkills); agentsRequested = @($agentList); workspace = $Workspace; workspaceRules = @($workspaceRules); beginnerGuide = $flowTarget; archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
   }
   exit $docCode
 } catch {

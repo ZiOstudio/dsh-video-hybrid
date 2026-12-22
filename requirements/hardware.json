@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "dsh-video-hybrid",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "supportedOs": {
     "family": "Windows 10 / Windows 11",
     "architecture": "x64",
