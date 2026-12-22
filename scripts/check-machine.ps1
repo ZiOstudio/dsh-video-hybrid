@@ -179,31 +179,36 @@ if ($ffChosen) { Add-Check 'ffmpeg' 'pass' 'ffmpeg + ffprobe' "已有 $ffVer，�
 elseif ($ffNoLibass) { Add-Check 'ffmpeg' 'installable' 'ffmpeg + ffprobe' "已有 ffmpeg（$ffNoLibass）但不带 libass；本地兜底字幕要用完整版，安装器会准备自带完整版（也可 -FfmpegBin 指定已有目录）" }
 else { Add-Check 'ffmpeg' 'installable' 'ffmpeg + ffprobe' '未检测到可用的 ffmpeg+ffprobe；安装器会下载带 libass 的完整版' }
 
-$qwenModels = @('qwen3_asr_encoder_frontend.int4.onnx','qwen3_asr_encoder_backend.int4.onnx','qwen3_asr_llm.q4_k.gguf','qwen3_aligner_encoder_frontend.int4.onnx','qwen3_aligner_encoder_backend.int4.onnx','qwen3_aligner_llm.q4_k.gguf')
-function Resolve-QwenRuntimeDir([string]$p) {
-  if (-not $p) { return $null }
-  if (-not (Test-Path -LiteralPath $p)) { return $null }
-  if (Test-Path -LiteralPath $p -PathType Leaf) { $p = Split-Path -Parent $p }
-  if (Test-Path -LiteralPath (Join-Path $p 'transcribe.exe') -PathType Leaf) { return $p }
-  $sub = Join-Path $p 'Qwen3-ASR-Transcribe'
-  if (Test-Path -LiteralPath (Join-Path $sub 'transcribe.exe') -PathType Leaf) { return $sub }
-  return $null
+# 本地听写引擎：交给统一适配层探测（千问 / whisper.cpp / faster-whisper 任一可用即可）；只有 Node 22+ 能跑探测脚本
+$asrDiscovery = $null
+if ($nodePath) {
+  $discScript = Join-Path $repoRoot 'tools\video\asr\discover.mjs'
+  if (Test-Path -LiteralPath $discScript) {
+    $discArgs = @($discScript, '--json', '--install-root', $InstallPath)
+    $existingCfgPath = Join-Path $InstallPath 'config.json'
+    if (Test-Path -LiteralPath $existingCfgPath) { $discArgs += @('--config', $existingCfgPath) }
+    try {
+      $discRaw = (& $nodePath @discArgs 2>$null | Out-String)
+      if ($LASTEXITCODE -eq 0 -and $discRaw.Trim()) { $asrDiscovery = $discRaw | ConvertFrom-Json }
+    } catch { $asrDiscovery = $null }
+  }
 }
-$qwenCandidates = @()
-if ($env:VIDEO_HYBRID_QWEN_ROOT) { $qwenCandidates += $env:VIDEO_HYBRID_QWEN_ROOT }
-if ($env:VIDEO_HYBRID_QWEN_EXE) { $qwenCandidates += $env:VIDEO_HYBRID_QWEN_EXE }
-$qwenCandidates += (Join-Path $InstallPath 'deps\qwen')
-$qwenCandidates += (Join-Path $env:LOCALAPPDATA 'video-hybrid\deps\qwen')
-$qwenReuse = $null
-foreach ($qc in $qwenCandidates) {
-  $qd = Resolve-QwenRuntimeDir $qc
-  if (-not $qd) { continue }
-  $qm = Join-Path $qd 'model'
-  $missing = @($qwenModels | Where-Object { -not (Test-Path -LiteralPath (Join-Path $qm $_) -PathType Leaf) })
-  if ($missing.Count -eq 0) { $qwenReuse = $qd; break }
+if ($asrDiscovery) {
+  $availEngines = @($asrDiscovery.engines | Where-Object { $_.available })
+  if ($availEngines.Count -gt 0) {
+    $pickEngine = @($availEngines | Where-Object { $_.id -eq $asrDiscovery.selected }) | Select-Object -First 1
+    $availNames = ($availEngines | ForEach-Object { $_.label }) -join '、'
+    $pickDetail = if ($pickEngine) { "$($pickEngine.label)（$($pickEngine.detail)）" } else { $availNames }
+    Add-Check 'asr' 'pass' '本地听写引擎' "已有可用引擎：$availNames；本次会选 $pickDetail，可复用不重下（不需要千问也可用）"
+  } else {
+    $engineReasons = ($asrDiscovery.engines | ForEach-Object { "$($_.id)：$($_.reason)" }) -join '；'
+    Add-Check 'asr' 'installable' '本地听写引擎' "未检测到可用本地听写引擎（$engineReasons）；安装器会下载默认 Qwen3-ASR 约 2.3GB；已有兼容引擎/模型可配置后复用"
+  }
+} elseif ($nodePath) {
+  Add-Check 'asr' 'info' '本地听写引擎' '未找到 tools\video\asr\discover.mjs（仓库不完整？）；安装器会重新探测'
+} else {
+  Add-Check 'asr' 'info' '本地听写引擎' '需要 Node 22+ 才能探测已有千问/whisper.cpp/faster-whisper；安装器先准备 Node，再探测，有可用引擎就不下默认模型'
 }
-if ($qwenReuse) { Add-Check 'qwen' 'pass' '本地千问听写' "已有兼容的 Qwen3-ASR 运行时与 6 个模型文件，可复用不重下（$qwenReuse）" }
-else { Add-Check 'qwen' 'installable' '本地千问听写' '未检测到完整可复用的 Qwen3-ASR 运行时+模型；首次需联网下载约 2.3GB（安装器自动做；其他模型需适配器，不能直接当同款用）' }
 
 $dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $env:USERPROFILE '.dsh' }
 $agentsDetected = New-Object System.Collections.ArrayList
@@ -253,6 +258,7 @@ $report = [ordered]@{
   chatcutReady = [bool]$chatcut.ready
   readyToInstall = (($verdict -ne 'unsupported') -and $chatcut.ready)
   chatcut = $chatcut
+  existingEngines = if ($asrDiscovery) { @($asrDiscovery.engines) } else { @() }
   hardware = [ordered]@{
     osCaption = $osCaption; osBuild = $osBuild; architecture = $archRaw; isArm = [bool]$isArm
     cpu = if ($cpu) { [string]$cpu.Name.Trim() } else { '' }; physicalCores = $cores; logicalProcessors = $logical

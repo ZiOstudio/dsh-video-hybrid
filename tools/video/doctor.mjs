@@ -11,15 +11,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { KIT_ROOT, FFMPEG, FFPROBE, QWEN_EXE, QWEN_MODEL_DIR, QWEN_DEVICE, ARCHIVE_ROOT, OUTPUT_DIR, SOURCE_ARCHIVE_DIR } from './runtime-config.mjs'
+import { KIT_ROOT, FFMPEG, FFPROBE, ARCHIVE_ROOT, OUTPUT_DIR, SOURCE_ARCHIVE_DIR } from './runtime-config.mjs'
 import { createChatCut } from './chatcut-mcp.mjs'
 import { inspectChatCut } from './chatcut-compat.mjs'
+import { discoverAsr } from './asr/discover.mjs'
 
 const JSON_OUT = process.argv.includes('--json')
-const QWEN_MODELS = [
-  'qwen3_asr_encoder_frontend.int4.onnx', 'qwen3_asr_encoder_backend.int4.onnx', 'qwen3_asr_llm.q4_k.gguf',
-  'qwen3_aligner_encoder_frontend.int4.onnx', 'qwen3_aligner_encoder_backend.int4.onnx', 'qwen3_aligner_llm.q4_k.gguf',
-]
 const rows = []
 const add = (name, ok, detail, fix = '') => rows.push({ name, ok, detail, fix })
 const run = (bin, args) => spawnSync(bin, args, { encoding: 'utf8', timeout: 20000, maxBuffer: 4 * 1024 * 1024, windowsHide: true })
@@ -43,12 +40,26 @@ for (const [label, bin] of [['ffmpeg', FFMPEG], ['ffprobe', FFPROBE]]) {
   } else add('ffprobe', true, `v${ver}`)
 }
 
-// 3) 本地 Qwen 听写
-add('听写适配器', file(path.join(path.dirname(fileURLToPath(import.meta.url)), 'qwen-video-asr.mjs')), 'tools/video/qwen-video-asr.mjs')
-add('Qwen 运行文件', file(QWEN_EXE), QWEN_EXE, '跑安装器准备依赖（首次约需下载 2.3GB 运行时+模型）')
-const missingModels = QWEN_MODELS.filter((f) => !file(path.join(QWEN_MODEL_DIR, f)))
-add('Qwen 模型文件', missingModels.length === 0, missingModels.length ? `缺 ${missingModels.join('、')}（目录 ${QWEN_MODEL_DIR}）` : `6 个模型文件齐全（${QWEN_MODEL_DIR}）`, '重跑安装器或手动下载模型包解压到 model 目录')
-add('听写设备策略', ['auto', 'gpu', 'cpu'].includes(QWEN_DEVICE), QWEN_DEVICE, 'VIDEO_HYBRID_QWEN_DEVICE 只能为 auto / gpu / cpu')
+// 3) 本地听写引擎（解耦：任一兼容引擎可用即通过；优先复用已有，不强制千问）
+const asrDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'asr')
+const asrFiles = ['index.mjs', 'discover.mjs', 'contract.mjs', 'qwen3.mjs', 'whisper-cpp.mjs', 'faster-whisper.mjs', 'faster_whisper_worker.py']
+const asrMissing = asrFiles.filter((f) => !file(path.join(asrDir, f)))
+add('听写适配器层', asrMissing.length === 0, asrMissing.length ? `缺少 ${asrMissing.join('、')}` : 'tools/video/asr（统一输出+校验，多引擎）', '重跑安装器或从仓库复制 tools/video/asr 目录')
+const discovery = discoverAsr({ installRoot: KIT_ROOT })
+const selectedEngine = discovery.selected ? discovery.engines.find((e) => e.id === discovery.selected) : null
+if (selectedEngine) {
+  add('本地听写引擎', true, `${selectedEngine.label} · ${selectedEngine.capability || ''} · ${selectedEngine.detail || selectedEngine.exe || selectedEngine.model || ''}`.trim())
+} else {
+  const details = discovery.engines.map((e) => `${e.id}: ${e.reason}`).join('；')
+  add('本地听写引擎', false, `没有可用引擎（请求=${discovery.requested}）${details}`, '重跑安装器准备默认 Qwen3-ASR（缺失才下载约 2.3GB），或配置已有的 whisper.cpp / faster-whisper 等已适配引擎；不会消耗 ChatCut 转录')
+}
+if (selectedEngine?.id === 'qwen3') {
+  add('听写设备策略', ['auto', 'gpu', 'cpu'].includes(selectedEngine.device), selectedEngine.device, 'VIDEO_HYBRID_QWEN_DEVICE 只能为 auto / gpu / cpu')
+} else if (selectedEngine?.id === 'faster-whisper') {
+  add('听写设备策略', ['auto', 'cpu', 'cuda'].includes(selectedEngine.device || 'auto'), selectedEngine.device || 'auto', 'VIDEO_HYBRID_FASTER_WHISPER_DEVICE 只能为 auto / cpu / cuda')
+} else {
+  add('听写设备策略', Boolean(selectedEngine), selectedEngine ? `${selectedEngine.id} 使用引擎默认设备（VIDEO_HYBRID_ASR_ENGINE 可指定引擎）` : '无可用听写引擎', '先让本地听写引擎可用')
+}
 
 // 4) ChatCut 本地 MCP
 const mcp = process.env.CHATCUT_MCP_CMD || path.join(process.env.APPDATA || '', 'ChatCut', 'chatcut-mcp.cmd')

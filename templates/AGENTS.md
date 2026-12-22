@@ -21,7 +21,7 @@
 ## 固定口径
 
 - 先用 `hybrid.mjs prepare --title <片名> --work <工作目录> --material <本地素材目录> --input <原片> [--input <第二路>] [--script <口播稿.md>]`：原片拷本地 `素材/<片名>/` 工作副本并备份到 `{{ARCHIVE_ROOT}}\视频原素材\<片名>\`。
-- 本地听写默认 Qwen3-ASR-1.7B + ForcedAligner-0.6B：显卡可用就加速，不可用自动退回 CPU。**字幕必须人校一遍**才进 ChatCut。
+- 本地听写由 `tools/video/asr` 适配层自动选本机可用引擎：默认 Qwen3-ASR-1.7B + ForcedAligner-0.6B；已有兼容 whisper.cpp / faster-whisper 且模型齐全直接复用，不强制下千问；缺任何可用引擎就报错，**绝不回退消耗 ChatCut 转录**。显卡可用就加速，不可用自动退回 CPU。**字幕必须人校一遍**才进 ChatCut。
 - ChatCut 免费层默认主台：`build` 进 ChatCut → 用户/我经本地 MCP 调字幕样式、切点、小窗、音乐 → `finish` 本地导出（默认 1080p）。**禁用内置 ChatCut Agent、AI 生成、云导出、4K/8K、透明 ProRes、X 连接器、ChatCut 转录**；积分应保持不变。
 - 禁止手写 ffmpeg 成片；`video-hybrid` 技能正文见 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`。
 - 改用户的 OBS/剪映/ChatCut 设置前先问，动前备份。

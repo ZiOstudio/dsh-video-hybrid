@@ -235,7 +235,23 @@ try {
     if ($QwenSourceDir) { Fail "-QwenSourceDir 的 model 目录缺模型文件：$qwenModelDir" }
     $qwenExe = $null; $qwenModelDir = $null
   }
-  if (-not $qwenExe) {
+  # 先让统一适配层盘点：已有 whisper.cpp / faster-whisper 可用就不下载默认千问；千问本身已有也在候选里
+  $discScript = Join-Path $InstallRoot 'tools\video\asr\discover.mjs'
+  if (-not (Test-Path -LiteralPath $discScript)) { $discScript = Join-Path $repoRoot 'tools\video\asr\discover.mjs' }
+  $discArgs = @($discScript, '--json', '--install-root', $InstallRoot)
+  if (Test-Path -LiteralPath $existingConfigPath) { $discArgs += @('--config', $existingConfigPath) }
+  if ($qwenExe) { $discArgs += @('--qwen-exe', $qwenExe, '--qwen-model-dir', $qwenModelDir) }
+  $disc = $null
+  try {
+    $discRaw = (& $node @discArgs 2>$null | Out-String)
+    if ($LASTEXITCODE -eq 0 -and $discRaw.Trim()) { $disc = $discRaw | ConvertFrom-Json }
+  } catch { $disc = $null }
+  $selectedEngine = if ($disc -and $disc.selected) { @($disc.engines | Where-Object { $_.id -eq $disc.selected }) | Select-Object -First 1 } else { $null }
+  $usingOtherAsr = [bool]($selectedEngine -and $selectedEngine.id -ne 'qwen3')
+  if ($usingOtherAsr) {
+    Say "复用已有本地听写引擎：$($selectedEngine.label)（$($selectedEngine.detail)）；不下载默认千问模型"
+  }
+  if (-not $usingOtherAsr -and -not $qwenExe) {
     Say '下载 Qwen3-ASR-1.7B + ForcedAligner 模型与预编译运行时（约 2.3GB，请耐心等）…'
     $dl = Join-Path $InstallRoot 'deps\_downloads'
     $tmp = Join-Path $env:TEMP ("vh-qwen-" + [guid]::NewGuid().ToString('N'))
@@ -273,22 +289,36 @@ try {
       $qwenModelDir = Join-Path $std 'model'
     } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
   }
-  Say "本地千问：$qwenExe"
-  Say "模型目录：$qwenModelDir"
-  $qwenRoot = Split-Path -Parent $qwenExe
+  if (-not $usingOtherAsr) {
+    Say "本地千问：$qwenExe"
+    Say "模型目录：$qwenModelDir"
+    $qwenRoot = Split-Path -Parent $qwenExe
+  }
 
   # ---------- 5) 写 config.json ----------
   Ensure-Dir $ArchiveRoot
   $config = [ordered]@{
     schemaVersion = 1
+    asrEngine = $(if ($usingOtherAsr) { [string]$selectedEngine.id } else { 'qwen3' })
     workspace = [IO.Path]::GetFullPath($Workspace)
     archiveRoot = [IO.Path]::GetFullPath($ArchiveRoot)
     ffmpegPath = [IO.Path]::GetFullPath($ffmpeg)
     ffprobePath = [IO.Path]::GetFullPath($ffprobe)
-    qwenRoot = [IO.Path]::GetFullPath($qwenRoot)
-    qwenExe = [IO.Path]::GetFullPath($qwenExe)
-    qwenModelDir = [IO.Path]::GetFullPath($qwenModelDir)
-    qwenDevice = $QwenDevice
+  }
+  if ($usingOtherAsr) {
+    if ($selectedEngine.id -eq 'whisper-cpp') {
+      $config.whisperCppBin = [IO.Path]::GetFullPath($selectedEngine.exe)
+      $config.whisperCppModel = [IO.Path]::GetFullPath($selectedEngine.model)
+    } elseif ($selectedEngine.id -eq 'faster-whisper') {
+      $config.fasterWhisperPython = [IO.Path]::GetFullPath($selectedEngine.python)
+      $config.fasterWhisperModel = [IO.Path]::GetFullPath($selectedEngine.model)
+      $config.fasterWhisperDevice = $(if ($selectedEngine.device) { [string]$selectedEngine.device } else { 'auto' })
+    }
+  } else {
+    $config.qwenRoot = [IO.Path]::GetFullPath($qwenRoot)
+    $config.qwenExe = [IO.Path]::GetFullPath($qwenExe)
+    $config.qwenModelDir = [IO.Path]::GetFullPath($qwenModelDir)
+    $config.qwenDevice = $QwenDevice
   }
   $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
   [IO.File]::WriteAllText((Join-Path $InstallRoot 'config.json'), ($config | ConvertTo-Json -Depth 5), $utf8NoBom)
@@ -298,7 +328,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.7.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.8.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills

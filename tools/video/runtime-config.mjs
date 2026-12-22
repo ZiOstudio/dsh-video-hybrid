@@ -38,6 +38,14 @@ export const QWEN_MODEL_DIR = pick('VOICE_QWEN_MODEL_DIR', cfg.qwenModelDir, pat
 /** auto=先试显卡、失败自动退回 CPU；cpu=强制 CPU；gpu=强制显卡 */
 export const QWEN_DEVICE = String(pick('VIDEO_HYBRID_QWEN_DEVICE', cfg.qwenDevice, 'auto')).toLowerCase()
 
+/** 本地听写引擎：auto=按 qwen3→whisper-cpp→faster-whisper 选第一个可用；也可显式指定。 */
+export const ASR_ENGINE = String(pick('VIDEO_HYBRID_ASR_ENGINE', cfg.asrEngine, 'auto')).toLowerCase()
+export const WHISPER_CPP_BIN = pick('VIDEO_HYBRID_WHISPER_CPP_BIN', cfg.whisperCppBin, '')
+export const WHISPER_CPP_MODEL = pick('VIDEO_HYBRID_WHISPER_CPP_MODEL', cfg.whisperCppModel, '')
+export const FASTER_WHISPER_PYTHON = pick('VIDEO_HYBRID_FASTER_WHISPER_PYTHON', cfg.fasterWhisperPython, '')
+export const FASTER_WHISPER_MODEL = pick('VIDEO_HYBRID_FASTER_WHISPER_MODEL', cfg.fasterWhisperModel, '')
+export const FASTER_WHISPER_DEVICE = String(pick('VIDEO_HYBRID_FASTER_WHISPER_DEVICE', cfg.fasterWhisperDevice, 'auto')).toLowerCase()
+
 /** 归档根：默认用户视频目录；安装器可写 config.archiveRoot，兼容旧的 DSH_VIDEO_* 环境变量 */
 export const ARCHIVE_ROOT = pick('DSH_VIDEO_ARCHIVE_ROOT', cfg.archiveRoot, path.join(os.homedir(), 'Videos', 'video-hybrid'))
 export const OUTPUT_DIR = pick('DSH_VIDEO_OUTPUT_DIR', cfg.outputDir, path.join(ARCHIVE_ROOT, '成品'))

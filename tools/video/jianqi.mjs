@@ -2,24 +2,26 @@
 /**
  * jianqi.mjs —— 口播「剪气口」流水线
  *
- * [INPUT] 一段带口播的视频（mp4/mov/mkv），本地 Qwen3-ASR-1.7B + ForcedAligner-0.6B（qwen-video-asr.mjs（Qwen 本地 runtime））与 ffmpeg
- * [OUTPUT] <out>/<name>-clean.mp4（去掉嗯啊/口误/长停顿的一版，--dry 则不渲）、asr.json（Qwen 字级时间戳适配成 whisper 兼容的逐词块结构）、cuts.json、subs-draft.srt（初稿，按 cuts 时间线首次生成；已存在则保留你改过的版本，除非 --reset-subs）；<out>/asr/ 留 Qwen 原生 qwen.txt/qwen.srt/qwen-chars.json
+ * [INPUT] 一段带口播的视频（mp4/mov/mkv）；本地听写引擎由 asr/index.mjs 自动选（已有千问/whisper.cpp/faster-whisper 任一可用；--engine 可指定）与 ffmpeg
+ * [OUTPUT] <out>/<name>-clean.mp4（去掉嗯啊/口误/长停顿的一版，--dry 则不渲）、asr.json（统一契约：provider/capabilities/segments[].words[]）、cuts.json、subs-draft.srt（初稿，按 cuts 时间线首次生成；已存在则保留你改过的版本，除非 --reset-subs）；<out>/asr/ 留引擎原始输出
  * [POS] tools/video 下的独立 CLI；被 agent 调用，不依赖 DSH 插件
  * [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md
  *
- * 唯一引擎：Qwen3-ASR-1.7B（旧的 Faster-Whisper-XXL 已在 2026-12-20 实测后被替代并删除，
- *           --asr / --model 旧参数传入时忽略并提示）；其余切点/字幕/交付脚本只认 asr.json 的兼容结构。
+ * 引擎解耦：默认按 qwen3 → whisper-cpp → faster-whisper 选本机第一个可用（见 asr/discover.mjs）。
+ *           --engine auto|qwen3|whisper-cpp|faster-whisper；旧 --asr/--model 参数传入时忽略并提示。
+ *           缺本地引擎直接报错，绝不触发 ChatCut 免费转录；切点/字幕/交付只认统一 asr.json 结构。
  *
  * 为什么不塞进 video_build：气口是逐词时间码决定的，几十上百段，交给一个
  * filter_complex 一次重编码最稳；video_build 负责之后的字幕/转场/调色。
  */
-import { FFMPEG, FFPROBE, QWEN_DEVICE } from './runtime-config.mjs'
+import { FFMPEG, FFPROBE } from './runtime-config.mjs'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PAUSE, pauseClass, refineRanges, loadEnvelope } from './audio-edit.mjs'
 import { buildCues } from './render-final.mjs'
+import { transcribeAudio } from './asr/index.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 
@@ -34,9 +36,10 @@ function parseArgs(argv) {
     const k = argv[i]
     if (k === '--input') a.input = argv[++i]
     else if (k === '--out') a.out = argv[++i]
+    else if (k === '--engine') a.engine = argv[++i]
     else if (k === '--model' || k === '--asr') {
       argv[++i]
-      console.warn(`⚠ ${k} 是旧 faster-whisper 参数；现在统一走 Qwen3-ASR-1.7B，已忽略`)
+      console.warn(`⚠ ${k} 是旧参数；现在用 --engine auto|qwen3|whisper-cpp|faster-whisper，已忽略`)
     }
     else if (k === '--pad') a.pad = Number(argv[++i])
     else if (k === '--max-pause') a.maxPause = Number(argv[++i])
@@ -70,19 +73,13 @@ function probe(file) {
   }
 }
 
-function transcribe(input, outDir) {
+function transcribe(input, outDir, engine = 'auto') {
   fs.mkdirSync(outDir, { recursive: true })
   const wav = path.join(outDir, 'asr-input.wav')
   run(FFMPEG, ['-y', '-i', input, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav])
-  // 唯一引擎 Qwen3-ASR-1.7B：qwen-video-asr.mjs 调预编译 runtime，返回 segments[].words[]
-  const r = spawnSync(process.execPath, [path.join(HERE, 'qwen-video-asr.mjs'), '--input', wav, '--out-dir', outDir, '--device', QWEN_DEVICE], {
-    cwd: outDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-  })
-  if (r.stderr) process.stderr.write(r.stderr)
-  if (r.status !== 0) throw new Error(`qwen-asr 失败: ${(r.stderr || r.stdout || '').slice(-1500)}`)
-  const jsonPath = path.join(outDir, 'asr', 'asr-input.qwen.json')
-  if (!fs.existsSync(jsonPath)) throw new Error(`qwen-asr 没产出 JSON: ${jsonPath}`)
-  return JSON.parse(fs.readFileSync(jsonPath, 'utf8'))
+  // 引擎由 asr/index.mjs 统一选择/适配/校验；无可用引擎直接抛错，不动用 ChatCut 转录
+  const r = transcribeAudio({ wav, outDir, engine: engine || 'auto' })
+  return { asr: r.result, engineInfo: r.engineInfo }
 }
 
 /** 把 whisper 的 words 整理成 [{text,start,end,p}]，跨段拼接 */
@@ -230,9 +227,10 @@ function main() {
   if (!meta.hasAudio) throw new Error('这个文件没有音轨，剪气口无从下手')
   console.log(`[1/4] 素材 ${meta.width}x${meta.height} ${meta.duration.toFixed(2)}s`)
 
-  const asr = transcribe(input, outDir)
+  const { asr, engineInfo } = transcribe(input, outDir, args.engine)
   const words = flattenWords(asr)
-  console.log(`[2/4] Qwen3-ASR-1.7B + ForcedAligner 识别到 ${words.length} 个词块/词`)
+  const degraded = asr.capabilities?.wordTimestamps === false
+  console.log(`[2/4] ${engineInfo.label} 识别到 ${words.length} 个词块/词${degraded ? '（段级降级：切点精度较低）' : ''}`)
 
   let { ranges, removed, stats } = computeRanges(words, {
     duration: meta.duration, pad: args.pad, maxPause: args.maxPause, breath: args.breath,
@@ -254,7 +252,11 @@ function main() {
   }
   const outFile = path.join(outDir, `${base}-clean.mp4`)
   const report = {
-    input, output: outFile, model: 'qwen3-asr-1.7b', asrEngine: 'qwen',
+    input, output: outFile,
+    model: asr.model || asr.provider?.model || engineInfo.label,
+    asrEngine: engineInfo.id,
+    asrProvider: asr.provider || { id: engineInfo.id, label: engineInfo.label },
+    asrCapabilities: asr.capabilities || {},
     originalDuration: meta.duration, newDuration: stats.keptDuration,
     removedRatio: 1 - stats.keptDuration / meta.duration,
     ranges, removed,

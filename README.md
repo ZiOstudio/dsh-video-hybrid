@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.7.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.8.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -54,8 +54,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 | 硬盘 | 安装盘至少 **10GB 空余** | 模型+运行时约 2.3GB；素材、工作目录、成片另需空间 |
 | 显卡 | **不要求、不限品牌** | NVIDIA / AMD / Intel 通用（DirectML + Vulkan，**不装 CUDA**）；约 4GB 以上显存更快，没有或失败自动退 CPU |
 
-听写是本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（int4 量化）。`auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`；AMD / NVIDIA / Intel / 无独显都按这套走。上游文档实测 CPU 模式 50 秒音频约 19.6 秒；本机 AMD RX 6750 GRE 12GB 实测 GPU 模式约 12.5 秒（含启动与对齐）。  
-**v1.1.0 不含云端听写**：不用注册云账号、不用买 API、声音不上传。
+**本地听写不绑定某一个模型（v1.8）**：真正要解决的是「不花 ChatCut 那 5 小时免费转录，也能在本机拿到可校对字幕 + 切点」。默认推荐仍是 **Qwen3-ASR-1.7B + ForcedAligner-0.6B（int4，约 2.3GB）**；但电脑上已有 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时，适配层直接复用，**不再要求下载千问**。详见下文「本地听写引擎：谁能干活就用谁」。  
+Qwen 的 `auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`；AMD / NVIDIA / Intel / 无独显都按这套走。上游文档实测 CPU 模式 50 秒音频约 19.6 秒；本机 AMD RX 6750 GRE 12GB 实测 GPU 模式约 12.5 秒（含启动与对齐）。  
+**v1.1.0 起不含云端听写**：不用注册云账号、不用买 API、声音不上传；**缺本地引擎时直接报错，绝不回退去消耗 ChatCut 免费转录额度**。
 
 ---
 
@@ -64,7 +65,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 - 一个能读写本机文件并运行 PowerShell/终端命令的 **Agent**（DSH / Codex / Claude Code / WorkBuddy / 其他；DSH 不是必需）。
 - **ChatCut Desktop**：已安装、登录一个免费账号，正常启动过一次，生成 `%APPDATA%\ChatCut\chatcut-mcp.cmd`。
 - 网络（仅安装时下载依赖用）。装好后听写可离线本地使用（ChatCut 登录状态仍需有效）。
-- **不需要**自己装 Python、Node、ffmpeg、Qwen 模型：安装器检测并准备缺失的 Node 22 / ffmpeg / Qwen 运行时和模型（约 2.3GB）。
+- **不需要**自己装 Python、Node、ffmpeg、模型：安装器检测并准备缺失的 Node 22 / ffmpeg；本地听写引擎优先复用电脑已有的兼容引擎（千问 / whisper.cpp / faster-whisper），一个都没有时才默认装千问那套约 2.3GB。
 
 ### 已有依赖会不会重复下载？（v1.7）
 
@@ -74,8 +75,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 |---|---|---|
 | **Node.js 22+** | 必须（工具本身是 Node CLI；不是基座大模型） | 系统 PATH 已有 Node 22+ → 直接用；没有或低于 22 → 安装器下载便携 Node 到自己的 `deps\node`，不覆盖系统 Node。也可用 `-NodeExe` 指定。 |
 | **ffmpeg + ffprobe** | 功能上必须（抽音轨给听写、探测时长/帧率；本地兜底字幕还需要 libass） | 不是必须用我们下载的包。系统 PATH、`DSH_FFMPEG_PATH`/`DSH_FFPROBE_PATH`、旧 `config.json` 或 `-FfmpegBin` 已有带 libass 的完整构建 → 直接复用、不重下；完全没有，或只有缺 libass 的版本 → 才下载 gyan.dev essentials 到 `deps\ffmpeg`。 |
-| **Qwen3-ASR-Transcribe 运行时 + 6 个模型文件** | 默认本地听写引擎必须（Qwen3-ASR-1.7B + ForcedAligner-0.6B，int4，约 2.3GB） | 如果电脑已有**同款兼容运行时且 6 个模型文件齐全**（上次装过并写在旧 `config.json`、安装目标 `deps\qwen`、默认 `%LOCALAPPDATA%\video-hybrid\deps\qwen`，或环境变量 `VIDEO_HYBRID_QWEN_ROOT`/`VIDEO_HYBRID_QWEN_EXE`、参数 `-QwenSourceDir`），直接复用、不重下。完整预检会把已有项标 `pass` 并写“可复用不重下”；只有缺的才标 `installable`。 |
-| **其他本地语音模型**（Whisper、FunASR、ollama 里的通用模型等） | 不是本项目默认可直接替换的模型 | 当前 `jianqi` 只适配 Qwen3-ASR-Transcribe 这套运行时和字级时间戳输出；**有别的模型不等于能直接拿来用**，不能自动替换，也不会去删你的模型。要用必须另写适配器并验收时间戳/对齐精度。通用聊天大模型也不能代替听写模型。 |
+| **本地听写引擎** | **至少要有一个可用**；不是必须千问 | v1.8 已适配三种，按此顺序自动选第一个可用的：① **Qwen3-ASR**；② **whisper.cpp**；③ **faster-whisper**。具体复用路径见下一节。 |
+
+### 本地听写引擎：谁能干活就用谁（v1.8）
+
+适配层在 `tools/video/asr/`。`jianqi` 不再写死千问；只要拿到统一格式（文字 + 词/句时间戳），后面的切气口、生成 `subs-draft.srt`、送 ChatCut、验收都复用。输出会记录 `asrProvider`（`cuts.json` / `asr.json`），方便追溯。
+
+| 引擎 | 怎么复用已有 | 没有时怎么办 | 能力 |
+|---|---|---|---|
+| **qwen3**（默认推荐） | 旧配置 / 安装目标 `deps\qwen` / 默认 `%LOCALAPPDATA%\video-hybrid\deps\qwen` / `VIDEO_HYBRID_QWEN_ROOT` 或 `VIDEO_HYBRID_QWEN_EXE` / `-QwenSourceDir`；exe + 6 个模型齐全就复用 | 安装器下载运行时 + 两个模型包约 2.3GB | 字级词块时间戳最细，完整档（真实全流程已验证） |
+| **whisper.cpp** | PATH 有 `whisper-cli` / `whisper-cpp`，或 `VIDEO_HYBRID_WHISPER_CPP_BIN` 指 exe；`VIDEO_HYBRID_WHISPER_CPP_MODEL` 指 ggml/whisper `.bin`/`.gguf`；不指定时在 exe 旁 `models`、`%USERPROFILE%\.cache\whisper.cpp`、安装目录 `models\whisper-cpp` 找 | **不自动下载**；没有就尝试下一个引擎 | 有 token 时间戳 → 完整档；只有段级 → 自动降级（按句时间切分，切气口精度降低，结果 `wordTimestamps=false` 并告警） |
+| **faster-whisper**（Python 包） | PATH 有 `python` 且 `import faster_whisper` 成功，或用 `VIDEO_HYBRID_FASTER_WHISPER_PYTHON` 指定 venv 的 `python.exe`；本地 CTranslate2 模型（含 `model.bin`）用 `VIDEO_HYBRID_FASTER_WHISPER_MODEL` 指定，或自动扫 HF 缓存 `models--*faster-whisper*` / 安装目录 `models\faster-whisper` | **不 pip install、不联网下模型**；没有就尝试下一个/默认千问 | 通常 `word_timestamps=True`；缺失时降级并标记 |
+
+- **指定引擎**：`VIDEO_HYBRID_ASR_ENGINE=auto|qwen3|whisper-cpp|faster-whisper` 或 `config.json` 的 `asrEngine`；`auto` 按上表顺序选。安装器探测到已有可用引擎后会写进 `config.json`，**有 whisper.cpp/faster-whisper 可用时不再下载千问**。  
+- **看本机有什么**：`node tools\video\asr\discover.mjs --json`（只读，不下载、不改任何东西）；`doctor` 改为检查「任一兼容引擎可用」，不再强制千问。  
+- **其他模型/通用大模型**：不在已适配列表里的（例如 Ollama 聊天大模型、其他格式语音模型）不能直接替代，需要另写适配器并验收时间戳与对齐质量；不会动也不会删已有模型。  
+- **适配状态说明**：qwen3 走通真实视频全流程；whisper.cpp 与 faster-whisper 有离线假 CLI/解析测试与安装器复用测试，**尚未在真实 Whisper 模型上做中文成片实测**（结果与边界写入 tests/README）。  
 
 ---
 
@@ -114,7 +129,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
 
 - `-Agents auto`（默认）检测本机 `.claude` / `.workbuddy`；`-Agents claude,workbuddy` 强制；`-Agents generic` 只装公共入口。  
 - 已有同名技能会先备份 `.bak-时间` 再覆盖，不碰你的其他技能。工作区里已有的 `AGENTS.md` / `CLAUDE.md`：**原有内容保留**，本套件规则以 `<!-- video-hybrid:start -->…<!-- video-hybrid:end -->` 块追加或原地更新；需要改原文件前先备份 `.bak-时间`。  
-- **重跑安装器＝安全更新**：没传的 `-Workspace / -ArchiveRoot / -QwenDevice` 会沿用 `config.json` 里的值；已有配置里仍有效的 ffmpeg/Qwen 路径自动复用；只有显式传参才覆盖。自定义过 `-InstallRoot` 的仍要再传同一个安装目录。  
+- **重跑安装器＝安全更新**：没传的 `-Workspace / -ArchiveRoot / -QwenDevice` 会沿用 `config.json` 里的值；已有配置里仍有效的 ffmpeg / 听写引擎路径自动复用；只有显式传参才覆盖。自定义过 `-InstallRoot` 的仍要再传同一个安装目录。已有兼容的 whisper.cpp / faster-whisper 也会被发现并复用，不强制下千问。  
 - **大文件下载可续传、坏包自动重下**：安装器用 Windows 自带 `curl.exe` 下载到 `.part`，网络中断后重跑会从断点继续；已有缓存 zip 会先验证压缩包目录，截断/损坏的不会冒充完整包，会自动删除重下。  
 - 安装器最后自动跑 `doctor`，全绿才算装好。只差 ChatCut 登录时，先打开 ChatCut 登录一次，再在安装目录运行 `doctor`：
 
@@ -185,7 +200,8 @@ requirements/hardware.json  硬件/软件门槛唯一标准
 scripts/check-machine.ps1   只读预检 → JSON/人话
 scripts/install.ps1         复制套件、准备依赖、按 Agent 目录装技能、建工作区、体检
 scripts/download-utils.ps1  大文件下载：.part 续传、zip 完整性校验、缓存坏包重下
-tools/video/                14 个纯 Node 剪辑脚本 + chatcut-compat.json（无 npm 依赖、不依赖 DSH 插件）
+tools/video/                剪辑主脚本 + chatcut-compat.json、chatcut-paginate.mjs 等（无 npm 依赖、不依赖 DSH 插件）
+tools/video/asr/            本地听写适配层：discover/contract/index + qwen3、whisper-cpp、faster-whisper 适配器
 skills/video-hybrid/        SKILL.md 模板（安装时替换本机真实路径）
 templates/AGENTS.md         工作区硬规则模板（生成 AGENTS.md 与 CLAUDE.md）
 templates/BEGINNER_STYLE_FLOW.md  新手完整样式流程卡（安装器复制到工作区；要点同时写入 SKILL/AGENTS）
@@ -198,12 +214,13 @@ LICENSE                     MIT（原创代码；第三方保留各自许可）
 
 - **ChatCut Desktop**：需自行安装并登录免费账号；本仓库不打包、不修改它。
 - **Agent 本体**：DSH / Codex / Claude Code / WorkBuddy / 豆包工作等都不附送，用你已有的。
-- **ffmpeg/ffprobe、便携 Node、Qwen 运行时与模型（约 2.3GB）**：安装器按官方下载地址获取，不进 Git 仓库。
+- **ffmpeg/ffprobe、便携 Node、Qwen 运行时与模型（约 2.3GB）**：只有在电脑没有可用对应依赖时才按官方地址下载默认项，不进 Git 仓库；已有兼容本地听写引擎（whisper.cpp / faster-whisper）时不会强制下载千问。
 - **你的素材、成片、字幕、记忆库、会话、账号、API Key、Cookie**：绝不上传、绝不收集。
 - **麦田 handoff、旧版桌面速查卡/内部维护工具**：不属于公开安装范围。
 
 第三方来源：
 - Qwen3-ASR-GGUF（HaujetZhao）：<https://github.com/HaujetZhao/Qwen3-ASR-GGUF>（预编译运行时 release `v0.1`；模型 release `models`：`Qwen3-ASR-1.7B-gguf.zip` + `Qwen3-ForceAligner-0.6B-gguf.zip`）。第三方模型/运行时遵循各自许可，本仓库不重新分发。
+- whisper.cpp / faster-whisper：仅提供可选适配器复用用户本机已有程序和模型，本仓库不打包、不下载它们的模型，也不替代各自许可。
 - ffmpeg：<https://www.gyan.dev/ffmpeg/builds/>（essentials 完整构建，含 libass）。
 - Node.js：<https://nodejs.org/>（缺失时下载最新 LTS 便携版）。
 

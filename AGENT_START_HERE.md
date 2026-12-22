@@ -61,9 +61,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 | `checks[]` | 每项 `status`: `pass` 通过 / `warn` 偏紧或仅试验 / `fail` 硬伤 / `installable` 安装器可自动准备 / `prerequisite` 需用户自行安装 / `info` 仅提示（不算问题；没有检测到常见 Agent 配置目录时出现） |
 | `blockers[]` | 不满足的硬条件 |
 | `prerequisitesMissing[]` | 缺 ChatCut Desktop 等前置条件；**DSH 不在必需项里** |
-| `installable[]` | 安装器会自动准备的东西（如 Node、ffmpeg、Qwen 模型约 2.3GB） |
+| `installable[]` | 安装器会自动准备的东西（仅缺的：Node / ffmpeg / 本地听写引擎；默认推荐千问约 2.3GB，已有可用兼容听写引擎/模型时可免下载） |
 | `agentsDetected[]` | 仅顺带报告本机检测到哪些 Agent（DSH / Codex / Claude Code / WorkBuddy）；一个都没有也不影响硬件判定 |
-| `checks[]` 中 `node/ffmpeg/qwen` | 已有可用 Node 22+ / 带 libass 的 ffmpeg+ffprobe / 完整兼容的千问运行时与 6 个模型 → 状态 `pass`，安装器会复用不重下；没检测到才标 `installable` 要下载 |
+| `checks[]` 中 `node/ffmpeg/asr` | 已有可用 Node 22+ / 带 libass 的 ffmpeg+ffprobe / 任一兼容本地听写引擎（千问、whisper.cpp、faster-whisper，及各自模型）→ 状态 `pass`，安装器会复用不重下；缺少引擎才标 `installable` 要下载默认千问 |
+| `existingEngines[]` | 适配层探测到的本地引擎清单：`qwen3`、`whisper-cpp`、`faster-whisper`，含 `available` 与原因；不一定只有千问 |
 | `chatcutReady` / `readyToInstall` | 完整预检也会回报 ChatCut 与整体是否可装；只有 `readyToInstall=true`（硬件可装且 ChatCut 就绪）才进入安装建议 |
 | `nextSteps[]` | 建议下一步 |
 
@@ -73,21 +74,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 
 1. **结论**：能装 / 勉强能试 / 不适合装（引用 `verdict`）。
 2. **为什么**：硬件几项（OS、CPU、内存、硬盘空余、显卡）；缺的硬条件放前面。
-3. **还缺什么**：缺 ChatCut Desktop 就先安装或登录一次；缺 Node/ffmpeg/Qwen 说“安装器会自动准备（约 2.3GB 下载）”。没有 DSH **不是**问题；用户用 Codex、Claude Code、WorkBuddy、其他能跑本机 PowerShell 的 Agent 都行。
+3. **还缺什么**：缺 ChatCut Desktop 就先安装或登录一次；缺 Node/ffmpeg 或“没有任何可用的本地听写引擎”时说安装器会自动准备（默认千问约 2.3GB 下载）。如果已有可用 whisper.cpp / faster-whisper / 同款千问，则说可复用不重下。没有 DSH **不是**问题；用户用 Codex、Claude Code、WorkBuddy、其他能跑本机 PowerShell 的 Agent 都行。
 4. **下一步**：只有 `readyToInstall: true`（硬件可装且 ChatCut 就绪）才告诉用户可运行仓库里的安装器；ChatCut 缺失时先按第 1.5 步让用户装好 ChatCut，不要建议安装；硬件不够也先停：  
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File "<仓库目录>\scripts\install.ps1"
    ```
    但**先只报告，不要擅自安装**——等用户明确说“装”再做。
-5. **已有依赖不重下**：系统已有 Node 22+ 会复用；已有带 libass 的 ffmpeg+ffprobe 会复用；已有完整兼容的 Qwen3-ASR runtime+6 模型（或上次安装的 config/环境变量 `VIDEO_HYBRID_QWEN_ROOT`）会复用。其他牌子的语音模型（Whisper/FunASR 等）不能直接当兼容模型用；存在也不承诺自动替换，缺兼容模型才下约 2.3GB。  
+5. **已有依赖不重下**：系统已有 Node 22+ / 带 libass 的 ffmpeg+ffprobe 会复用；本地听写引擎 v1.8 支持三个适配器：Qwen3-ASR（已有完整运行时+6 模型）、whisper.cpp（已有 `whisper-cli/whisper-cpp` + ggml/whisper 模型，可用 `VIDEO_HYBRID_WHISPER_CPP_BIN/MODEL` 指定）、faster-whisper（已有 Python 包 + 本地 `model.bin`，可用 `VIDEO_HYBRID_FASTER_WHISPER_PYTHON/MODEL`）。有任何一个可用就复用，不强制下千问。其他未适配模型（FunASR 等）不能直接当兼容模型用；缺全部兼容引擎才下默认约 2.3GB。  
 6. **边界提醒**：预检只能判断硬件/软件条件；ChatCut 登录、显卡加速是否真正有效、真实听写效果，要装完运行 `doctor.mjs` 并做一次小样听写确认。
 
 ## 如果用户随后让你安装
 
 - 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；本机检测到 `.claude` / `.workbuddy` 时也会装专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。
 - 同时把新手完整样式流程卡写到工作区 `新手完整样式流程.md`：默认只停第 4 步校字幕、第 6 步 ChatCut 包装；同一流程已内置于已安装技能与 `AGENTS.md`/`CLAUDE.md`，每步用 ASCII 进度条汇报。
-- **安装器也会先挡 ChatCut**：没检测到 MCP 启动器会在复制套件、下载任何依赖之前就失败退出，并提示先安装/登录/打开 ChatCut；不会白下 2.3GB。已有 Node/ffmpeg/千问完整兼容时不会重复下载。
-- 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / Qwen 路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。
+- **安装器也会先挡 ChatCut**：没检测到 MCP 启动器会在复制套件、下载任何依赖之前就失败退出，并提示先安装/登录/打开 ChatCut；不会白下 2.3GB。已有 Node/ffmpeg 或任一兼容本地听写引擎（Qwen / whisper.cpp / faster-whisper）时不会重复下载默认千问。
+- 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / 听写引擎路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。
 - 只有用户明确指定时，才加 `-Agents claude,workbuddy` 或 `-Agents generic` 等参数；不要改用户现有的其他技能、规则或 ChatCut 设置。
 - 装完执行安装器自带的 `doctor` 体检；有未通过项如实转告用户，不要声称全部就绪。
 

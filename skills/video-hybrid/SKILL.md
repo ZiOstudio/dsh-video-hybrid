@@ -1,6 +1,6 @@
 ---
 name: video-hybrid
-description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付前必须 verify 过关；默认走 ChatCut 免费层主台：本地 jianqi 用 Qwen3-ASR-1.7B 听写/标点切点并生成 subs-draft.srt → 本地校字幕 → build 送进 ChatCut → ChatCut 剪辑、字幕样式、模板动效、音乐音效、双机位同步 → ChatCut Desktop 本地导出 1080p → finish 自动 verify → 交付说明 + 按片名成品归档，归档不覆盖旧版本；ChatCut 点数零消耗；禁止手写 ffmpeg/剪映/其他 skill 绕过）。用户说「剪一下 / 剪辑一下 / 粗剪一下 / 帮我剪 / 剪个视频 / 剪片 / 出片 / 做成片 / 剪气口 / 加字幕 / 审阅一下 / 改一版」，或给出视频文件/路径要求剪辑、处理、做成片时，必须用本技能。
+description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付前必须 verify 过关；默认走 ChatCut 免费层主台：本地 jianqi 自动选本机可用听写引擎（默认 Qwen3-ASR-1.7B；已有兼容的 whisper.cpp/faster-whisper 则复用，缺引擎报错不碰 ChatCut 转录）听写/标点切点并生成 subs-draft.srt → 本地校字幕 → build 送进 ChatCut → ChatCut 剪辑、字幕样式、模板动效、音乐音效、双机位同步 → ChatCut Desktop 本地导出 1080p → finish 自动 verify → 交付说明 + 按片名成品归档，归档不覆盖旧版本；ChatCut 点数零消耗；禁止手写 ffmpeg/剪映/其他 skill 绕过）。用户说「剪一下 / 剪辑一下 / 粗剪一下 / 帮我剪 / 剪个视频 / 剪片 / 出片 / 做成片 / 剪气口 / 加字幕 / 审阅一下 / 改一版」，或给出视频文件/路径要求剪辑、处理、做成片时，必须用本技能。
 ---
 
 # 混合剪辑（video-hybrid）
@@ -28,7 +28,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 
 - **所有片子默认走 ChatCut 主台**：纯口播、纯录屏、屏录+自拍小窗三支都走。**本地 `full` 只作兜底**（断网、ChatCut 登录不了、紧急出片才用），不默认走；本地 `draft` 也只是兜底预览。
 - 只为你的 Agent 的 API/token 付费；**ChatCut 点数零消耗**，不买积分、不订套餐。
-- 默认流程固定：**把原片交给我 → `hybrid.mjs prepare` 拷本地 `素材/<片名>/` 工作副本并备份到 `{{ARCHIVE_ROOT}}\视频原素材/<片名>/` → 本地 `jianqi` 听写（Qwen3-ASR-1.7B；出 `cuts.json`、`asr.json`、初稿 `subs-draft.srt`）→ 你在本地改完字幕 → `build` 把原片、切点、改好的 SRT 一起送进 ChatCut → ChatCut 里调样式/切点/小窗/音乐 → ChatCut Desktop 本地导出 → 归档到 `{{ARCHIVE_ROOT}}\成品\<片名>\`**。
+- 默认流程固定：**把原片交给我 → `hybrid.mjs prepare` 拷本地 `素材/<片名>/` 工作副本并备份到 `{{ARCHIVE_ROOT}}\视频原素材/<片名>/` → 本地 `jianqi` 听写（自动选本机已有可用引擎：默认 Qwen3-ASR-1.7B，已有兼容 whisper.cpp/faster-whisper 则复用；缺引擎就停，绝不动 ChatCut 转录；出 `cuts.json`、`asr.json`、初稿 `subs-draft.srt`）→ 你在本地改完字幕 → `build` 把原片、切点、改好的 SRT 一起送进 ChatCut → ChatCut 里调样式/切点/小窗/音乐 → ChatCut Desktop 本地导出 → 归档到 `{{ARCHIVE_ROOT}}\成品\<片名>\`**。
 - **字幕本地改完再进 ChatCut**：`build` 导入 `subs-draft.srt` 按 SRT 自带时间码挂字幕，不靠 ChatCut 自动识别、不触发转录。
 - **素材进 ChatCut 只走 `build` 或 `dual`**：它们是唯一默认导入入口，且都带 `skipTranscription: true`。**禁止手动把原片直接拖进 ChatCut**；如果必须手动导入，先确认不会触发自动转录。
 - **ChatCut 免费转录（5 小时一次性）彻底不用**：不保留任何兜底或默认切换标准；用户要手动切云端由他自己来，默认自动化不碰 `trigger_transcript`。
@@ -59,13 +59,20 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - 不适用：纯切片（AutoClip/HotClip 的活）、付费 AI 生成（视频/图片/数字人/配音/音乐/翻译）——不做。
 - 听到「剪一下 / 剪辑一下 / 粗剪一下 / 帮我剪一下」直接开跑，不问流程：`ffprobe` 报素材 → 落素材 → 本地 `jianqi` → 可选 `takes`/`script` → 字幕人校 → `build` → ChatCut 调样式/包装（或交回用户）→ `finish` → 归档。
 
+## 本地听写引擎适配层（v1.8，强制遵守）
+
+- 目标不是绑定千问，而是**不花 ChatCut 5 小时免费转录也能拿到本地字幕初稿+切点**。`tools/video/asr/` 自动盘点：①千问（同款完整运行时+6模型即可复用）②whisper.cpp（已有 whisper-cli/whisper-cpp + ggml/whisper `.bin/.gguf`）③faster-whisper（已有 Python 包+本地 `model.bin` 模型目录）。优先级 `qwen3 → whisper-cpp → faster-whisper`，可用 `VIDEO_HYBRID_ASR_ENGINE` / `--engine` 指定。
+- 可复用路径：千问旧配置/安装 deps/`VIDEO_HYBRID_QWEN_ROOT|EXE`/`-QwenSourceDir`；whisper.cpp `VIDEO_HYBRID_WHISPER_CPP_BIN`+`VIDEO_HYBRID_WHISPER_CPP_MODEL`（PATH/常见缓存也自动找）；faster-whisper `VIDEO_HYBRID_FASTER_WHISPER_PYTHON`+`VIDEO_HYBRID_FASTER_WHISPER_MODEL`。**不 pip install、不下载 Whisper 模型、不移动/删除已有模型**。
+- 统一输出 `asr.json`：provider + capabilities + segments[].words[]；词级可用走完整档，只有段级时间标 `wordTimestamps=false` 降级并告警（切点精度降低），无任何有效时间戳报错。`cuts.json` 记录 `asrEngine/asrProvider/asrCapabilities`，交付时如实说明。
+- 只读体检：`node tools\video\asr\discover.mjs --json`；`doctor` 检查任一兼容引擎可用，不强制千问。没有可用引擎就直接报错停止，题目是本地听写，**绝不触发或退回 ChatCut 转录**。其他非适配模型不冒充可用。
+
 ## 工具（本机 `{{TOOLS_DIR}}`）
 
 - `hybrid.mjs`：本地编排 `prepare / verify / takes / script / adopt / sync-output`；本地兜底 `draft / full`（**仅兜底，不默认走**）。无 `master`、无 `apply`、无 `watch`。`verify` 是只读交付门禁。
-- `jianqi.mjs`：**唯一听写路线**。默认本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（`qwen-video-asr.mjs` 调预编译 runtime；有显卡自动加速，没有或失败自动退回 CPU）；停顿按标点 + 波形能量吸附；首次直接产出 `cuts.json`、`asr.json`、`subs-draft.srt`（已有人工校对版不覆盖，`--reset-subs` 才重出初稿）。旧 Faster-Whisper-XXL 已实测被替代并删除，无旧引擎回退。
+- `jianqi.mjs`：**唯一听写路线**。由 `asr/` 适配层自动挑选本机已可用的本地引擎：默认 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**；已有 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时直接复用，不强制下千问；三者都没有就报错停下，**绝不回退 ChatCut 转录**。可用 `--engine auto|qwen3|whisper-cpp|faster-whisper` 指定。拿到统一字/词时间戳后按标点停顿 + 波形能量吸附切气口，产出 `cuts.json`、`asr.json`（记 `asrProvider`/`asrCapabilities`）、`subs-draft.srt`（已有人工版不覆盖，`--reset-subs` 才重出）。
 - `audio-edit.mjs`：能量包络 + 停顿预算表（被 jianqi/takes 共用）。
 - `takes.mjs`：五信号挑 Take 候选（只出候选不自动删）；`script.mjs`：脚本对照（漏说/重说/多说）。
-- `qwen-video-asr.mjs`：纯 Node 的 Qwen 听写适配器（无需 Python；`device=auto` 时显卡失败自动切 CPU）。
+- `qwen-video-asr.mjs` + `asr/`：本地听写适配层。`asr/discover.mjs` 只读盘点已有引擎/模型；`contract.mjs` 统一输出与校验；`index.mjs` 选择并调用 qwen3 / whisper-cpp / faster-whisper。段级时间戳引擎自动降级并标记，无可用引擎直接失败；不消耗 ChatCut 转录。
 - `chatcut-mcp.mjs`：ChatCut Desktop 本地 MCP 客户端（stdio JSON-RPC，零依赖，直接接官方 `chatcut-mcp.cmd`）。
 - `chatcut-bridge.mjs`：三座桥 `build / finish / dual` + `doctor`。
 - `render-final.mjs`：本地兜底渲染器；同时导出 `buildCues` 给 jianqi 生成 SRT 初稿复用。
@@ -76,7 +83,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 
 ```
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" prepare --title <片名> --work <工作目录> --material <本地素材目录> --input <原片> [--input <第二路原片>] [--script <口播稿.md>]   # 开工：本地素材副本 + 归档目录 视频原素材底档（盘不在排队）+ 可选脚本快照
-& "{{NODE_EXE}}" "{{TOOLS_DIR}}\jianqi.mjs" --input <源视频> --out <工作目录> [--dry] [--reset-subs]   # 默认 Qwen3-ASR-1.7B + ForcedAligner；唯一引擎；旧 --asr / --model 参数会被忽略并提示
+& "{{NODE_EXE}}" "{{TOOLS_DIR}}\jianqi.mjs" --input <源视频> --out <工作目录> [--dry] [--reset-subs]   # 自动选本机可用引擎（默认 Qwen3-ASR；已有兼容 whisper.cpp/faster-whisper 复用）；可用 --engine 指定；旧 --asr / --model 被忽略并提示
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" takes --work <工作目录>
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" script --work <工作目录> [--script 脚本.md]
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" build --work <工作目录> [--input <源视频>] [--cuts <cuts.json>] [--srt <字幕.srt>] [--new]
@@ -92,7 +99,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 | 命令 | 作用 / 产出 | 状态 |
 |---|---|---|
 | prepare | 开工登记：原片拷本地 `素材/<片名>/` 工作副本 + 备份到 `{{ARCHIVE_ROOT}}\视频原素材/<片名>/`（盘不在进 `原素材待备份.json`）+ 可选稿子快照到工作目录（`脚本.md`）+ `project.json` 标题与 `prepare.json`；同名不同内容冲突不覆盖、报错退出；片名不得含 Windows 禁用字符（\ / : * ? " < > |）或 CON/PRN 等保留名 | 已实现，临时目录实测 |
-| jianqi | 本地默认 **Qwen3-ASR-1.7B + ForcedAligner** 听写 → `cuts.json` + `asr.json` + 首次 `subs-draft.srt`；`--dry` 不渲 clean 预览；旧 Faster-Whisper 已删除 | 已定（唯一听写） |
+| jianqi | 本地听写引擎由 `asr/` 自动选（默认 Qwen3-ASR；已有兼容 whisper.cpp/faster-whisper 复用；缺引擎报错拒绝回退 ChatCut）→ `cuts.json` + `asr.json`（含 provider/capabilities）+ 首次 `subs-draft.srt`；`--dry` 不渲 clean 预览；`--engine` 可指定 | 已实现；千问真实全流程通过，Whisper 适配器有离线/假CLI测试，真实 Whisper 模型待实测 |
 | build | 读 `cuts.json` 按保留区间逐段摆 ChatCut V1（`push_asset` 带 `skipTranscription:true`），把 `subs-draft.srt` 按自带时间码导入字幕轨；写 `chatcut-build.json` | 已实现，夹具验证；真实素材待验 |
 | finish | ChatCut Desktop 本地导出 1080p → `hybrid adopt` → `final-vN.mp4` + `交付说明.md` + 归档 `成品\<片名>\<片名>-vN.mp4` 与 `<片名>-vN-交付说明.md`（归档目录；盘不在进 `归档待同步.json`）；写 `chatcut-result.json`（含 `exportSource`、`exportTaskId`、`archiveStatus`）→ **自动跑 verify**，未过退出非零 | 已实现，实测 |
 | dual | `analyze_multicam_sync` 波形偏移 → 自动装配 V1 屏录 + V2 右下圆角小窗 + 静音非主收声 → `--export` 出 `双机位合成母版.mp4`；写 `chatcut-dual.json` | 已实现，夹具验证；真实双机位待自然验证；剪映兜底 |
@@ -107,7 +114,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 
 0. **录制（ChatCut 外）**：OBS 录屏 mkv；手机原生相机录人（带美颜）。双机位见下节。
 1. **开工登记（ChatCut 外）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" prepare --title <片名> --work <工作目录> --material <本地素材目录，如 剪辑\素材\<片名>> --input <原片> [--input <第二路原片>] [--script <口播稿.md>]`。原片拷成 `素材/<片名>/` 工作副本，并自动备份到 `{{ARCHIVE_ROOT}}\视频原素材\<片名>\`（原文件名不变；没插盘就记 `原素材待备份.json`，接上后 `sync-output` 补）；提供了稿子就把快照拷成工作目录 `脚本.md`；写 `project.json` 标题与 `prepare.json`。以后所有本地步骤只用本地素材副本，归档底档只读不动；同名不同内容拒绝覆盖、报错。
-2. **本地听写 → 切点 → 字幕初稿（ChatCut 外，我自动跑）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\jianqi.mjs" --input <本地素材副本> --out <工作目录> --dry`（默认本地 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**，无须 `--model`；不加 `--dry` 会多渲一份 clean 预览，不必要；唯一引擎，旧 `--asr` / `--model` 参数会被忽略并提示）。产出 `cuts.json`、`asr.json`、`subs-draft.srt`；Qwen 原始字级结果留在 `asr/qwen-chars.json`、`asr/qwen.txt`、`asr/qwen.srt`。停顿按前词标点给：逗号 0.40s / 句号 0.55s / 换段 0.70s / 删口癖后拼接 0.04s（无标点素材退回 0.25s 呼吸）；边界用波形能量吸附真正开口位置，`--no-energy` 只在削波/强底噪时关。SRT 初稿按 `cuts.json` 的保留区间把逐词时间映射到新时间线（无转场重叠，与 ChatCut 逐段首尾相接一致）；**已存在 `subs-draft.srt` 时不覆盖**（保护人工校对版），要重出初稿加 `--reset-subs`。**ChatCut 转录不用**。
+2. **本地听写 → 切点 → 字幕初稿（ChatCut 外，我自动跑）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\jianqi.mjs" --input <本地素材副本> --out <工作目录> --dry`（自动选择本机已有可用听写引擎：默认 Qwen3-ASR；也可 `--engine` 指定；已有兼容 whisper.cpp/faster-whisper 则复用，不用下千问；没有可用引擎直接报错，绝不动 ChatCut 转录；不加 `--dry` 会多渲一份 clean 预览，不必要；旧 `--asr` / `--model` 参数会被忽略并提示）。产出 `cuts.json`、`asr.json`、`subs-draft.srt`；Qwen 原始字级结果留在 `asr/qwen-chars.json`、`asr/qwen.txt`、`asr/qwen.srt`。停顿按前词标点给：逗号 0.40s / 句号 0.55s / 换段 0.70s / 删口癖后拼接 0.04s（无标点素材退回 0.25s 呼吸）；边界用波形能量吸附真正开口位置，`--no-energy` 只在削波/强底噪时关。SRT 初稿按 `cuts.json` 的保留区间把逐词时间映射到新时间线（无转场重叠，与 ChatCut 逐段首尾相接一致）；**已存在 `subs-draft.srt` 时不覆盖**（保护人工校对版），要重出初稿加 `--reset-subs`。**ChatCut 转录不用**。
 3. **可选：挑 Take / 脚本对照（ChatCut 外，我自动）**：多遍重录跑 `takes` 出 `blocks.json` 候选（五信号：ASR 置信度 0.30 / 口癖 0.20 / 句子完整性 0.20 / 语速 0.15 / 有声静音比 0.15；Qwen 适配的置信度恒为 1.0，该信号与尾词低置信判据不具区分力，实际靠其余信号），只出候选不自动删；写了脚本跑 `script` 出《脚本对照.md》（漏说/重说/多说）。
 4. **字幕本地人校（ChatCut 外，你手动或我按你意见改）**：在 `subs-draft.srt` 里改错别字/专有名词，只改字不动时间轴；专有名词必须人过一遍。**改完才进 ChatCut**。
 5. **建 ChatCut 主台项目（本地命令驱动 ChatCut）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" build --work <工作目录> [--input <源视频>]`。新建本地项目 `<片名> · ChatCut主台`（画布/帧率跟源片，帧率就近吸附 ≤60），按 `cuts.json` 保留区间逐段摆 V1 首尾相接；`subs-draft.srt` 按 SRT 自带时间码导入字幕轨（不靠 ChatCut 自动识别、不触发转录）；原片导入 `skipTranscription: true`。产出 ChatCut 项目 + `chatcut-build.json`。**素材进 ChatCut 只有 `build`（单路）和 `dual`（双机位同步）两个入口**；禁止手动把原片拖进 ChatCut（会自动触发云端转录），必须手动导入时先确认不会触发自动转录。
@@ -201,8 +208,8 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - **永远从原片重渲**，不在 `final-vN.mp4` 上二次编辑；ChatCut 主台进的是原片（双机位是合成母版）。
 - **素材进 ChatCut 只走 `build` 或 `dual`**，都带 `skipTranscription: true`；禁止手动拖原片进 ChatCut（除非确认不会触发自动转录）。
 - **ChatCut 点数零消耗**：红线见上；默认只允许 Desktop 本地导出 ≤1080p 无水印。默认仍是 ChatCut Desktop 本地导出 1080p、接受 1080p 成片；`finish`/`dual` 的 `--resolution` 硬锁只放行 `480p/720p/1080p`（只可降档），传 `4K`/`native`/其它值直接报错退出、不调用 ChatCut 导出。
-- **听写只听本地 `jianqi`**，默认 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**（不指定 `--model`）；旧 Faster-Whisper 已删除。ChatCut 转录彻底不用；停顿预算逗号 0.40 / 句号 0.55 / 换段 0.70 / 口癖拼接 0.04 秒（不许一律压 0.25s）；素材没标点先补标点再剪；切点以波形能量吸附为准，不吃字头。首次产出 `subs-draft.srt`，已有则保留人工版。
-- **字幕一定人过一遍**：本地听写（Qwen3-ASR-1.7B）也会把专有名词/新英文词听错（ZiO、哔哩哔哩 Toy、饮食模拟…）；先改 `subs-draft.srt` 再进 ChatCut。
+- **听写只听本地 `jianqi`**，默认推荐 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**；已有兼容的 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时由 `asr/` 复用，不强制下千问；三者都没可用就报错停，**ChatCut 转录彻底不用、绝不回退消耗 5 小时额度**；停顿预算逗号 0.40 / 句号 0.55 / 换段 0.70 / 口癖拼接 0.04 秒（不许一律压 0.25s）；素材没标点先补标点再剪；切点以波形能量吸附为准，不吃字头。首次产出 `subs-draft.srt`，已有则保留人工版。
+- **字幕一定人过一遍**：本地听写（任何模型，千问/Whisper 等）都可能把专有名词/新英文词听错（ZiO、哔哩哔哩 Toy、饮食模拟…）；先改 `subs-draft.srt` 再进 ChatCut。
 - **挑 Take 只出候选，不自动删**；用户点头才算数。
 - **没有审阅页/feedback/apply/watch**；改版链条 = ChatCut 改 → ChatCut 重新本地导出（重跑 `finish` 触发）→ finish 收尾 → 归档，`vN` 递增。
 - **收尾复用 `hybrid adopt`**：`finish` 导出后自动归档到 `{{ARCHIVE_ROOT}}\成品\<片名>\<片名>-vN.mp4` 与 `<片名>-vN-交付说明.md`；盘不在进 `归档待同步.json`，接上后 `sync-output` 补拷。只归档成片与交付说明（另加原片底档由 prepare 备份）；ChatCut 项目/`chatcut-build.json`/`chatcut-dual.json` 留工作目录。
@@ -216,7 +223,8 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 ## 已知限制 / 未验证
 
 - 只支持 Windows（字体路径 `C:\Windows\Fonts`）；需要 ffmpeg 9+ 带 libass + ffprobe。
-- 本地 Qwen3-ASR-1.7B 仍可能把专有名词/新英文词听错，靠人工校 `subs-draft.srt`。
+- 本地听写（默认 Qwen3-ASR；也可复用 whisper.cpp / faster-whisper）都可能把专有名词/新英文词听错，靠人工校 `subs-draft.srt`。
+- whisper.cpp / faster-whisper 适配器已通过离线解析/假 CLI/发现与安装器复用测试，**尚未在真实 Whisper 模型上做中文成片验证**；结果可能因模型/版本差异，请按 `tests/README.md` 边界复核。
 - **三座桥只在合成夹具上验证过**（积分 3→3）：真实复杂素材（长片、多段、60fps、真实拍手、不同画幅）尚未验证；**真实双机位素材等第一条自然验证**。`build`/`dual` 靠两路都录到同一人声/拍手；判不出报错走剪映兜底；小窗默认圆角矩形 18% 宽，其他版式在 ChatCut 里手动调。
 - ChatCut 不能完全离线；断网/登录不了/紧急出片才用本地 `draft/full` 兜底；兜底不生成审阅页，成片照常归档（盘不在进待同步）。
 - 本地 `takes` 仍只出候选；没有审阅页后，换遍在 ChatCut 里手动做。

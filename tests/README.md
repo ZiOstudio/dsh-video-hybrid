@@ -1,5 +1,14 @@
 # 测试记录与维护者回归
 
+## v1.8.0 本地听写引擎解耦：不绑定千问，谁能在本地干活就用谁（2026-12-22）
+
+31. **架构**：新增 `tools/video/asr/`：`discover.mjs`（只读盘点已有千问 / whisper.cpp / faster-whisper 及模型，按优先级选）、`contract.mjs`（统一输出+校验+段级降级分块）、`index.mjs`（唯一入口，无引擎直接报错，不退回 ChatCut 转录）、`qwen3.mjs`、`whisper-cpp.mjs`、`faster-whisper.mjs`+`faster_whisper_worker.py`。`jianqi.mjs` 改走统一入口并新增 `--engine`；`cuts.json/asr.json` 记录 `asrProvider/asrCapabilities/asrEngine`。`doctor.mjs` 改为检查任一兼容引擎（检查项现为 14），不再强制千问；`check-machine.ps1` 输出 `checks.asr` 与 `existingEngines`。  
+32. **离线单测/假 CLI 测试**：`tests/test-asr-adapters.mjs` 全部 PASS：契约校验（拒绝倒序/越界/空词），whisper.cpp JSON token 解析（`[_BEG_]` 过滤、中文逐字、标点附着、英文空格分新词、`wordTimestamps` 标记），无 token 时降级并标记；faster-whisper 原始 JSON 解析及无词级降级；假 `whisper-cli.cmd` 端到端产出统一结果；假 Python 包同时模拟 `import faster_whisper` 与 worker 输出，端到端产出统一结果；发现优先级（千问>whisper.cpp>faster-whisper）、显式指定、完整运行器路径复用。Python worker `py_compile` 通过。  
+33. **真实千问回归（重构后）**：现有千问资产经新适配层 8 秒音频真实识别成功：13.2s、provider=qwen3、deviceUsed=gpu、2段12词、文本正确；`jianqi --dry` 在 10 秒视频切片上真实跑通 14.5s：provider=qwen3、`cuts.json.asrEngine=qwen3`、asr.json capabilities.wordTimestamps=true、保留2段/字幕初稿4条。未改变千问底层 `qwen-video-asr.mjs` 与 `charsToWhisper`。  
+34. **安装器跳过千问实证**：设备上只配置假 whisper.cpp（存在 `.cmd` 与 ggml 模型文件，环境变量 `VIDEO_HYBRID_WHISPER_CPP_BIN/MODEL`，没有千问）：`check-machine` 的 `asr=pass` 点名 whisper.cpp、`existingEngines` 显示 `qwen3:False, whisper-cpp:True`；`install.ps1` exit 0 / 10.2s / doctor ok=true：日志“复用已有本地听写引擎：whisper.cpp…不下载默认千问模型”，config `asrEngine=whisper-cpp`、`whisperCppBin/Model` 写入已有路径，无 qwenExe，`deps\qwen`/`deps\_downloads` 均不存在；doctor `本地听写引擎: [True] whisper.cpp`。  
+35. **千问安装/体检回归**：全新隔离安装 v1.8.0（`-QwenSourceDir` 复用已有千问、`-FfmpegBin` 复用已有 ffmpeg）10.6s exit 0、doctor `ok=true` 14 项过：adapter 层/本地听写引擎 Qwen3/设备策略 auto 全通过；技能版本 1.8.0 且正文含适配层规则。  
+36. **必须如实说的边界**：qwen3 是真实模型/真实流程验证；whisper.cpp 与 faster-whisper 只做了兼容解析 + 假 CLI + 发现/安装器复用测试，**本机没有真实 whisper.cpp / faster-whisper 环境与模型，尚未用真实 Whisper 模型做中文成片质量/时间戳验证**。默认引擎仍为千问，未实测的 Whisper 引擎不冒充等价质量；适配器缺 token/词级时间戳会降级并标记，绝不回退消耗 ChatCut 转录。  
+
 ## v1.7.0 ChatCut 先检 + 已有可用依赖不重复下载（2026-12-22）
 
 27. **ChatCut 成为第一道门**：`check-machine.ps1` 新增 `-ChatCutOnly`，只读检查 MCP 启动器：真实环境返回 `chatcutReady=true, status=ready`；把 `CHATCUT_MCP_CMD` 指向不存在路径返回 `false, status=missing` 和“先停，不要继续硬件检测/安装下载”的 nextSteps。完整预检 JSON 新增 `chatcutReady`、`readyToInstall`、`chatcut{status,message,launcherPath,...}`；ChatCut 缺失时 `readyToInstall=false`，nextSteps 首条为“⛔ 先停”。`AGENT_START_HERE` 改为第 1.5 步先跑 `-ChatCutOnly`，未就绪先让用户安装/登录/打开 ChatCut，之后才做完整预检。  
