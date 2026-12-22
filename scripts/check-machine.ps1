@@ -1,6 +1,7 @@
 ﻿param(
   [string]$InstallPath = '',
-  [switch]$Json
+  [switch]$Json,
+  [switch]$ChatCutOnly
 )
 # check-machine.ps1 —— 只读硬件/软件预检（不改系统、不安装、不上传）
 # 给别人的 Agent：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-machine.ps1 -Json`，
@@ -17,6 +18,42 @@ function Add-Check([string]$id, [string]$state, [string]$label, [string]$detail)
 function Get-CmdPath([string]$name) {
   $c = Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($c) { return $c.Source } else { return $null }
+}
+
+# ChatCut 是第一门槛：没装/没登录生成 MCP 启动器时，不进入硬件/依赖检测，更不下载安装。
+function Get-ChatCutInfo {
+  $mcp = if ($env:CHATCUT_MCP_CMD) { $env:CHATCUT_MCP_CMD } else { Join-Path $env:APPDATA 'ChatCut\chatcut-mcp.cmd' }
+  $apps = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\ChatCut\ChatCut.exe'),
+    (Join-Path $env:LOCALAPPDATA 'ChatCut\ChatCut.exe'),
+    (Join-Path ${env:ProgramFiles} 'ChatCut\ChatCut.exe')
+  )
+  $appFound = @($apps | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }).Count -gt 0
+  $launcherFound = (Test-Path -LiteralPath $mcp -PathType Leaf)
+  if ($launcherFound) {
+    $status = 'ready'; $ready = $true
+    $message = "已检测到 ChatCut MCP 启动器：$mcp（若刚安装/刚登录，建议先打开一次 ChatCut 确认可用）"
+  } elseif ($appFound) {
+    $status = 'needs-login'; $ready = $false
+    $message = "发现 ChatCut 程序，但还没有本地 MCP 启动器 $mcp。请先打开 ChatCut Desktop、注册/登录免费账号并启动一次，再回来检测。"
+  } else {
+    $status = 'missing'; $ready = $false
+    $message = "没有检测到 ChatCut Desktop。请先安装 ChatCut、注册/登录免费账号并打开一次（生成 $mcp），再回来检测；本仓库不附带 ChatCut，也不能用纯网页聊天替代。"
+  }
+  return [pscustomobject]@{ ready = $ready; status = $status; message = $message; launcherPath = $mcp; launcherFound = $launcherFound; appFound = $appFound }
+}
+
+$chatcut = Get-ChatCutInfo
+if ($ChatCutOnly) {
+  $ccNext = if ($chatcut.ready) { @('ChatCut 已就绪，可以继续做完整硬件/依赖检测：scripts\check-machine.ps1 -Json；仍先只报告，等用户同意再安装。') } else { @('先停：请用户按上面的说明安装/登录并启动 ChatCut Desktop；处理好后重新运行本只读检测，通过前不要做硬件检测或安装/下载。') }
+  $ccOut = [ordered]@{
+    schemaVersion = 1; product = $req.product; chatCutOnly = $true
+    chatcutReady = [bool]$chatcut.ready; status = $chatcut.status; message = $chatcut.message
+    launcherPath = $chatcut.launcherPath; launcherFound = $chatcut.launcherFound; appFound = $chatcut.appFound
+    nextSteps = @($ccNext)
+  }
+  if ($Json) { $ccOut | ConvertTo-Json -Depth 6 } else { Write-Output ("ChatCut 先检 —— " + $(if ($chatcut.ready) { '已就绪' } else { '还没就绪，先别继续' })); Write-Output $chatcut.message; foreach ($s in $ccNext) { Write-Output "→ $s" } }
+  exit 0
 }
 
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
@@ -105,20 +142,68 @@ if ($gpus.Count -gt 0) {
 }
 
 $nodeCmd = Get-CmdPath 'node'
-$ffCmd = if ($env:DSH_FFMPEG_PATH) { $env:DSH_FFMPEG_PATH } else { Get-CmdPath 'ffmpeg' }
-$ffprobeCmd = if ($env:DSH_FFPROBE_PATH) { $env:DSH_FFPROBE_PATH } else { Get-CmdPath 'ffprobe' }
-if ($nodeCmd) { Add-Check 'node' 'pass' 'Node.js' "$(& $nodeCmd --version 2>$null)（$nodeCmd）" }
-else { Add-Check 'node' 'installable' 'Node.js' '系统 PATH 没有 node；安装器会下载便携 Node 22' }
-if ($ffCmd -and (Test-Path -LiteralPath $ffCmd)) { Add-Check 'ffmpeg' 'pass' 'ffmpeg' $ffCmd }
-elseif ($ffCmd) { Add-Check 'ffmpeg' 'pass' 'ffmpeg' $ffCmd }
-else { Add-Check 'ffmpeg' 'installable' 'ffmpeg' '未检测到；安装器会下载带 libass 的 ffmpeg+ffprobe' }
+$nodeCandidates = @()
+if ($nodeCmd) { $nodeCandidates += $nodeCmd }
+$portableNode = Join-Path $InstallPath 'deps\node\node.exe'
+if (Test-Path -LiteralPath $portableNode -PathType Leaf) { $nodeCandidates += $portableNode }
+$nodePath = $null; $nodeVersion = ''; $nodeOld = ''
+foreach ($cand in $nodeCandidates) {
+  try {
+    $nv = (& $cand --version 2>$null | Select-Object -First 1)
+    if ("$nv" -match '^v(\d+)') {
+      if ([int]$Matches[1] -ge 22) { $nodePath = $cand; $nodeVersion = "$nv"; break } else { $nodeOld = "$nv" }
+    }
+  } catch {}
+}
+if ($nodePath) { Add-Check 'node' 'pass' 'Node.js 22+' "$nodeVersion（$nodePath；已有可用版本，不重下）" }
+elseif ($nodeOld) { Add-Check 'node' 'installable' 'Node.js 22+' "已有 Node $nodeOld 低于 22；安装器会下载便携 Node 22（不覆盖系统 Node）" }
+else { Add-Check 'node' 'installable' 'Node.js 22+' '未检测到 Node 22+；安装器会下载便携 Node 22' }
 
-$qwenExe = Join-Path $InstallPath 'deps\qwen\Qwen3-ASR-Transcribe\transcribe.exe'
-$qwenModel = Join-Path $InstallPath 'deps\qwen\Qwen3-ASR-Transcribe\model'
+$ffCandidates = @()
+if ($env:DSH_FFMPEG_PATH -and $env:DSH_FFPROBE_PATH) { $ffCandidates += @{ ff = $env:DSH_FFMPEG_PATH; fp = $env:DSH_FFPROBE_PATH } }
+$pathFf = Get-CmdPath 'ffmpeg'; $pathFp = Get-CmdPath 'ffprobe'
+if ($pathFf -and $pathFp) { $ffCandidates += @{ ff = $pathFf; fp = $pathFp } }
+$depsFf = Join-Path $InstallPath 'deps\ffmpeg\bin\ffmpeg.exe'
+$depsFp = Join-Path $InstallPath 'deps\ffmpeg\bin\ffprobe.exe'
+if ((Test-Path -LiteralPath $depsFf) -and (Test-Path -LiteralPath $depsFp)) { $ffCandidates += @{ ff = $depsFf; fp = $depsFp } }
+$ffChosen = $null; $ffVer = ''; $ffNoLibass = ''
+foreach ($pair in $ffCandidates) {
+  if (-not ((Test-Path -LiteralPath $pair.ff -PathType Leaf) -and (Test-Path -LiteralPath $pair.fp -PathType Leaf))) { continue }
+  try {
+    $vout = (& $pair.ff -version 2>$null | Out-String)
+    if ($vout -match 'ffmpeg version\s+([^\s]+)') { $vv = $Matches[1] } else { $vv = '' }
+    if ($vout -match '--enable-libass') { $ffChosen = $pair; $ffVer = $vv; break } elseif ($vv) { $ffNoLibass = $pair.ff }
+  } catch {}
+}
+if ($ffChosen) { Add-Check 'ffmpeg' 'pass' 'ffmpeg + ffprobe' "已有 $ffVer，带 libass，可复用不重下（$($ffChosen.ff)；probe：$($ffChosen.fp)）" }
+elseif ($ffNoLibass) { Add-Check 'ffmpeg' 'installable' 'ffmpeg + ffprobe' "已有 ffmpeg（$ffNoLibass）但不带 libass；本地兜底字幕要用完整版，安装器会准备自带完整版（也可 -FfmpegBin 指定已有目录）" }
+else { Add-Check 'ffmpeg' 'installable' 'ffmpeg + ffprobe' '未检测到可用的 ffmpeg+ffprobe；安装器会下载带 libass 的完整版' }
+
 $qwenModels = @('qwen3_asr_encoder_frontend.int4.onnx','qwen3_asr_encoder_backend.int4.onnx','qwen3_asr_llm.q4_k.gguf','qwen3_aligner_encoder_frontend.int4.onnx','qwen3_aligner_encoder_backend.int4.onnx','qwen3_aligner_llm.q4_k.gguf')
-$modelsMissing = @($qwenModels | Where-Object { -not (Test-Path -LiteralPath (Join-Path $qwenModel $_)) })
-if ((Test-Path -LiteralPath $qwenExe) -and $modelsMissing.Count -eq 0) { Add-Check 'qwen' 'pass' '本地千问听写' "运行时与 6 个模型文件齐全（$qwenModel）" }
-else { Add-Check 'qwen' 'installable' '本地千问听写' '尚未安装运行时/模型；首次需联网下载约 2.3GB（安装器自动做）' }
+function Resolve-QwenRuntimeDir([string]$p) {
+  if (-not $p) { return $null }
+  if (-not (Test-Path -LiteralPath $p)) { return $null }
+  if (Test-Path -LiteralPath $p -PathType Leaf) { $p = Split-Path -Parent $p }
+  if (Test-Path -LiteralPath (Join-Path $p 'transcribe.exe') -PathType Leaf) { return $p }
+  $sub = Join-Path $p 'Qwen3-ASR-Transcribe'
+  if (Test-Path -LiteralPath (Join-Path $sub 'transcribe.exe') -PathType Leaf) { return $sub }
+  return $null
+}
+$qwenCandidates = @()
+if ($env:VIDEO_HYBRID_QWEN_ROOT) { $qwenCandidates += $env:VIDEO_HYBRID_QWEN_ROOT }
+if ($env:VIDEO_HYBRID_QWEN_EXE) { $qwenCandidates += $env:VIDEO_HYBRID_QWEN_EXE }
+$qwenCandidates += (Join-Path $InstallPath 'deps\qwen')
+$qwenCandidates += (Join-Path $env:LOCALAPPDATA 'video-hybrid\deps\qwen')
+$qwenReuse = $null
+foreach ($qc in $qwenCandidates) {
+  $qd = Resolve-QwenRuntimeDir $qc
+  if (-not $qd) { continue }
+  $qm = Join-Path $qd 'model'
+  $missing = @($qwenModels | Where-Object { -not (Test-Path -LiteralPath (Join-Path $qm $_) -PathType Leaf) })
+  if ($missing.Count -eq 0) { $qwenReuse = $qd; break }
+}
+if ($qwenReuse) { Add-Check 'qwen' 'pass' '本地千问听写' "已有兼容的 Qwen3-ASR 运行时与 6 个模型文件，可复用不重下（$qwenReuse）" }
+else { Add-Check 'qwen' 'installable' '本地千问听写' '未检测到完整可复用的 Qwen3-ASR 运行时+模型；首次需联网下载约 2.3GB（安装器自动做；其他模型需适配器，不能直接当同款用）' }
 
 $dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $env:USERPROFILE '.dsh' }
 $agentsDetected = New-Object System.Collections.ArrayList
@@ -134,16 +219,8 @@ if ($agentsDetected.Count -gt 0) {
   Add-Check 'agents' 'info' 'Agent' '未检测到常见配置目录；不要求 DSH，任何能在本机读写文件并运行 PowerShell 的 Agent（Codex、Claude Code、WorkBuddy、Cursor、豆包工作等）都能用'
 }
 
-$mcp = if ($env:CHATCUT_MCP_CMD) { $env:CHATCUT_MCP_CMD } else { Join-Path $env:APPDATA 'ChatCut\chatcut-mcp.cmd' }
-$chatcutApps = @(
-  (Join-Path $env:LOCALAPPDATA 'Programs\ChatCut\ChatCut.exe'),
-  (Join-Path $env:LOCALAPPDATA 'ChatCut\ChatCut.exe'),
-  (Join-Path ${env:ProgramFiles} 'ChatCut\ChatCut.exe')
-)
-$appFound = @($chatcutApps | Where-Object { Test-Path -LiteralPath $_ }).Count -gt 0
-if (Test-Path -LiteralPath $mcp) { Add-Check 'chatcut' 'pass' 'ChatCut Desktop' "本地 MCP 启动器在：$mcp" }
-elseif ($appFound) { Add-Check 'chatcut' 'prerequisite' 'ChatCut Desktop' '发现程序但还没有 MCP 启动器：请打开 ChatCut Desktop、登录免费账号一次后再跑检测' }
-else { Add-Check 'chatcut' 'prerequisite' 'ChatCut Desktop' '未检测到 ChatCut；请先安装并登录免费账号（本安装器不附带 ChatCut）' }
+if ($chatcut.ready) { Add-Check 'chatcut' 'pass' 'ChatCut Desktop' $chatcut.message }
+else { Add-Check 'chatcut' 'prerequisite' 'ChatCut Desktop' $chatcut.message }
 
 # ---- verdict ----
 $blocked = @($checks | Where-Object { $_.status -eq 'fail' })
@@ -156,13 +233,15 @@ elseif ($warned.Count -gt 0) { $verdict = 'limited'; $verdictLabel = '勉强可�
 if ($verdict -eq 'ready' -and ($prereq.Count -gt 0 -or $installable.Count -gt 0)) { $verdictLabel = '硬件达标，可安装（还有缺项/要下载的依赖，见下一步）' }
 
 $next = New-Object System.Collections.ArrayList
+if (-not $chatcut.ready) { [void]$next.Add('⛔ 先停：' + $chatcut.message + ' ChatCut 就绪并重新检测通过前，不要安装、不要下载依赖。') }
 if ($verdict -eq 'unsupported') { [void]$next.Add('先不要安装：换一台符合 Windows 10/11 x64、≥8GB 内存、≥5GB 空余硬盘的电脑。') }
-elseif ($verdict -eq 'limited') { [void]$next.Add('可以尝试安装，但低于承诺线：预计只能用 CPU 听写、较慢，8GB 内存不保证流畅。') }
-else { [void]$next.Add('硬件达到承诺线，可以运行仓库里的 scripts\install.ps1 安装。') }
-foreach ($p in $prereq) { [void]$next.Add("先处理前置条件：$($p.label)：$($p.detail)") }
-if ($installable.Count -gt 0) { [void]$next.Add('安装器会自动准备：' + (($installable | ForEach-Object { $_.label }) -join '、') + '（首次下载约 2.3GB，需要联网）') }
-if ($verdict -ne 'unsupported') { [void]$next.Add('安装完成后运行 doctor.mjs 和小样听写，才能确认显卡加速与 ChatCut 真正可用。') }
-if ($verdict -ne 'unsupported') { [void]$next.Add('宿主不限 DSH：Codex / Claude Code / WorkBuddy / 其他能读写本机文件并运行 PowerShell 的 Agent 都走同一套命令；豆包工作等没有标准 Skill 目录的，把工作区 AGENTS.md 和技能文件指给它读。') }
+elseif ($verdict -eq 'limited') { [void]$next.Add('硬件可以尝试安装，但低于承诺线：预计只能用 CPU 听写、较慢，8GB 内存不保证流畅。') }
+elseif ($chatcut.ready) { [void]$next.Add('硬件达到承诺线，可以运行仓库里的 scripts\install.ps1 安装。') }
+else { [void]$next.Add('硬件检测已完成；先安装/登录 ChatCut Desktop，就绪后再运行 install.ps1。') }
+foreach ($p in $prereq) { if ($p.id -ne 'chatcut') { [void]$next.Add("先处理前置条件：$($p.label)：$($p.detail)") } }
+if ($installable.Count -gt 0 -and $chatcut.ready) { [void]$next.Add('安装器会自动准备：' + (($installable | ForEach-Object { $_.label }) -join '、') + '（已存在的兼容依赖会复用不重下；缺的才联网下载，完整约 2.3GB）') }
+if ($verdict -ne 'unsupported' -and $chatcut.ready) { [void]$next.Add('安装完成后运行 doctor.mjs 和小样听写，才能确认显卡加速与 ChatCut 真正可用。') }
+if ($verdict -ne 'unsupported' -and $chatcut.ready) { [void]$next.Add('宿主不限 DSH：Codex / Claude Code / WorkBuddy / 其他能读写本机文件并运行 PowerShell 的 Agent 都走同一套命令；豆包工作等没有标准 Skill 目录的，把工作区 AGENTS.md 和技能文件指给它读。') }
 
 $report = [ordered]@{
   schemaVersion = 1
@@ -171,6 +250,9 @@ $report = [ordered]@{
   verdict = $verdict
   verdictLabel = $verdictLabel
   canInstall = ($verdict -ne 'unsupported')
+  chatcutReady = [bool]$chatcut.ready
+  readyToInstall = (($verdict -ne 'unsupported') -and $chatcut.ready)
+  chatcut = $chatcut
   hardware = [ordered]@{
     osCaption = $osCaption; osBuild = $osBuild; architecture = $archRaw; isArm = [bool]$isArm
     cpu = if ($cpu) { [string]$cpu.Name.Trim() } else { '' }; physicalCores = $cores; logicalProcessors = $logical

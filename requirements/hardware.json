@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "dsh-video-hybrid",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "supportedOs": {
     "family": "Windows 10 / Windows 11",
     "architecture": "x64",
@@ -25,7 +25,9 @@
   "software": {
     "prerequisites": ["ChatCut Desktop（登录免费账号）"],
     "agent": "任何能在本机读写文件并执行 PowerShell/终端命令的 Agent：DSH、Codex、Claude Code、WorkBuddy、Cursor、Copilot、Gemini CLI、OpenCode 等；不要求 DSH。豆包工作等没有标准 Skill 目录的 Agent，只要能读写工作区并运行命令，让它先读工作区 AGENTS.md 与技能文件即可。纯网页聊天、不能访问本地文件或执行命令的 AI 不能自动剪。",
-    "installerPrepares": ["Node.js 22+（缺失时下载便携版）", "ffmpeg + ffprobe 完整版", "Qwen3-ASR-1.7B + ForcedAligner-0.6B 模型与运行时"],
+    "installerPrepares": ["Node.js 22+（已有可用则复用，缺失/过旧才下载便携版）", "ffmpeg + ffprobe 带 libass 完整版（已有可用则复用，缺失才下载）", "Qwen3-ASR-1.7B + ForcedAligner-0.6B 模型与运行时（已有完整兼容同款则复用，缺失才下载）"],
+    "chatcutFirstGate": "预检先只读检查 ChatCut -ChatCutOnly；没就绪先停，安装器也会在复制/下载前再次确认 ChatCut 启动器。",
+    "reusePolicy": "Node 22+ PATH/-NodeExe；ffmpeg+ffprobe PATH/DSH_FFMPEG_PATH+DSH_FFPROBE_PATH/旧config/-FfmpegBin（需带libass）；同款 Qwen3-ASR-Transcribe exe+6模型文件（旧 config/安装目标 deps/默认 LOCALAPPDATA 的 video-hybrid deps/VIDEO_HYBRID_QWEN_ROOT|EXE/-QwenSourceDir）。其他 ASR 模型需适配器，不能直接替换。",
     "downloadBytesApprox": 2300000000
   },
   "verdicts": {

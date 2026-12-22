@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.6.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.7.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -31,11 +31,13 @@
 
 > 读 `https://github.com/ZiOstudio/dsh-video-hybrid` 根目录的 `AGENT_START_HERE.md`，按里面的步骤只检查我这台 Windows 电脑能不能装 video-hybrid。只检测、先别安装或改设置；用大白话告诉我结果、缺什么、下一步做什么。
 
-它会让本机跑只读检测（不联网、不上传、不安装）：
+它会**先只读检查 ChatCut**（v1.7 起第一道门）：没装/没登录生成 MCP 启动器时，先停下来让你去安装 ChatCut Desktop、注册/登录免费账号并启动一次；等你处理好了再继续完整硬件检测。ChatCut 就绪后再跑只读检测（不联网、不上传、不安装）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 ```
+
+只想先看 ChatCut 这一关也可以单独跑：`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 -ChatCutOnly -Json`（返回 `chatcutReady` 与 `status: ready|needs-login|missing`）。安装器同样会在复制套件、下载任何依赖**之前**再确认一次 ChatCut 启动器；没有就立即失败退出，不白下 2.3GB。
 
 预检结果分三档：`ready`（达到承诺线）、`limited`（低于推荐线，只能算试验）、`unsupported`（不支持或低于底线）。  
 **预检不等于最终保证**：ChatCut 登录、显卡加速是否真的生效、小样听写，要装完跑 `doctor` 和真实听写才算数。
@@ -63,6 +65,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 - **ChatCut Desktop**：已安装、登录一个免费账号，正常启动过一次，生成 `%APPDATA%\ChatCut\chatcut-mcp.cmd`。
 - 网络（仅安装时下载依赖用）。装好后听写可离线本地使用（ChatCut 登录状态仍需有效）。
 - **不需要**自己装 Python、Node、ffmpeg、Qwen 模型：安装器检测并准备缺失的 Node 22 / ffmpeg / Qwen 运行时和模型（约 2.3GB）。
+
+### 已有依赖会不会重复下载？（v1.7）
+
+**不会让电脑把已有、且真正兼容能用的东西再下一遍；但“有模型文件”不等于“能被本流水线直接调用”。**
+
+| 依赖 | 是否必须 | 已有可用时怎么处理 |
+|---|---|---|
+| **Node.js 22+** | 必须（工具本身是 Node CLI；不是基座大模型） | 系统 PATH 已有 Node 22+ → 直接用；没有或低于 22 → 安装器下载便携 Node 到自己的 `deps\node`，不覆盖系统 Node。也可用 `-NodeExe` 指定。 |
+| **ffmpeg + ffprobe** | 功能上必须（抽音轨给听写、探测时长/帧率；本地兜底字幕还需要 libass） | 不是必须用我们下载的包。系统 PATH、`DSH_FFMPEG_PATH`/`DSH_FFPROBE_PATH`、旧 `config.json` 或 `-FfmpegBin` 已有带 libass 的完整构建 → 直接复用、不重下；完全没有，或只有缺 libass 的版本 → 才下载 gyan.dev essentials 到 `deps\ffmpeg`。 |
+| **Qwen3-ASR-Transcribe 运行时 + 6 个模型文件** | 默认本地听写引擎必须（Qwen3-ASR-1.7B + ForcedAligner-0.6B，int4，约 2.3GB） | 如果电脑已有**同款兼容运行时且 6 个模型文件齐全**（上次装过并写在旧 `config.json`、安装目标 `deps\qwen`、默认 `%LOCALAPPDATA%\video-hybrid\deps\qwen`，或环境变量 `VIDEO_HYBRID_QWEN_ROOT`/`VIDEO_HYBRID_QWEN_EXE`、参数 `-QwenSourceDir`），直接复用、不重下。完整预检会把已有项标 `pass` 并写“可复用不重下”；只有缺的才标 `installable`。 |
+| **其他本地语音模型**（Whisper、FunASR、ollama 里的通用模型等） | 不是本项目默认可直接替换的模型 | 当前 `jianqi` 只适配 Qwen3-ASR-Transcribe 这套运行时和字级时间戳输出；**有别的模型不等于能直接拿来用**，不能自动替换，也不会去删你的模型。要用必须另写适配器并验收时间戳/对齐精度。通用聊天大模型也不能代替听写模型。 |
 
 ---
 

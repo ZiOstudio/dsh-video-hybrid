@@ -1,5 +1,12 @@
 # 测试记录与维护者回归
 
+## v1.7.0 ChatCut 先检 + 已有可用依赖不重复下载（2026-12-22）
+
+27. **ChatCut 成为第一道门**：`check-machine.ps1` 新增 `-ChatCutOnly`，只读检查 MCP 启动器：真实环境返回 `chatcutReady=true, status=ready`；把 `CHATCUT_MCP_CMD` 指向不存在路径返回 `false, status=missing` 和“先停，不要继续硬件检测/安装下载”的 nextSteps。完整预检 JSON 新增 `chatcutReady`、`readyToInstall`、`chatcut{status,message,launcherPath,...}`；ChatCut 缺失时 `readyToInstall=false`，nextSteps 首条为“⛔ 先停”。`AGENT_START_HERE` 改为第 1.5 步先跑 `-ChatCutOnly`，未就绪先让用户安装/登录/打开 ChatCut，之后才做完整预检。  
+28. **安装器先挡 ChatCut，不白下 2.3GB**：`install.ps1` 在复制套件/下载前再次确认启动器；用 `CHATCUT_MCP_CMD` 指向不存在路径测试，exit 1、InstallRoot/SkillRoot/Workspace 均未创建，报错明确“本次未复制套件、未下载任何依赖、未修改技能或工作区”。  
+29. **已有可用依赖复用**：`check-machine` 现在会报告 Node 22+（PATH 或安装的便携 Node）、带 libass 的 ffmpeg+ffprobe（环境变量/PATH/安装 deps）、完整兼容的 Qwen3-ASR 运行时+6 模型（`VIDEO_HYBRID_QWEN_ROOT/EXE`、旧安装 deps 等）为 `pass` 并注明“可复用不重下”；缺失/过旧才 `installable`。安装器在原有旧 config/`-NodeExe`/`-FfmpegBin`/`-QwenSourceDir` 基础上，新增复用 `DSH_FFMPEG_PATH`+`DSH_FFPROBE_PATH`（带 libass）、`VIDEO_HYBRID_QWEN_ROOT`/`VIDEO_HYBRID_QWEN_EXE`（exe+6 模型齐全）、`%LOCALAPPDATA%\video-hybrid\deps\qwen` 已有完整同款。隔离安装（不传 ffmpeg/Qwen 路径，只设环境变量指向本机已有资产）：预检 `ffmpeg/pass`、`qwen/pass`；安装 10.4s exit0、doctor 全过，日志含“复用环境变量指定的 ffmpeg/ffprobe”“复用…本地千问”，`config.json` 写入已有外部路径，`deps\ffmpeg`、`deps\qwen`、`deps\_downloads` 均未创建（未下载）。  
+30. **边界**：其他 ASR 模型（Whisper/FunASR/通用 LLM 等）不能直接替代 Qwen3-ASR-Transcribe+ForcedAligner 接口，文档已写明需适配器；未实际拿其他模型做替换测试。已有 ffmpeg 但缺 libass 时自动流程会准备完整版（显式 `-FfmpegBin` 可强制指定已有目录）；已有 Node <22 会另备便携 Node 不覆盖系统。未在无 ChatCut 的全新电脑跑完整安装（仅隔离验证失败即停）。  
+
 ## v1.6.0 新手完整样式流程已接入实际安装物（2026-12-22）
 
 24. **不是只放说明文档**：新增 `templates/BEGINNER_STYLE_FLOW.md`，同时把默认流程/ASCII 进度条/两次停点/“默认做到第X步”/异常先提醒规则写入：

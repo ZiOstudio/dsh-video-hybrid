@@ -2,7 +2,7 @@
 
 > 你的用户给了一个仓库链接或 ZIP，让你判断 **这台 Windows 电脑能不能装、能不能用 Video Hybrid（video-hybrid）**。
 > 这个项目不要求用户用 DSH：你是 Codex、Claude Code、WorkBuddy、DSH、Cursor、豆包工作或别的 Agent 都可以，只要你能读仓库并在本机运行 PowerShell。
-> **不要在检测前问用户任何问题，不要先安装、不要改设置、不要复制素材。先做完只读预检，再用大白话报告。**
+> **第一道门是 ChatCut Desktop：没有它，后面的硬件检测和下载都先别做。** 先只读检查 ChatCut 是否已安装、登录并生成 MCP 启动器；没就绪就停下来让用户先装好/登录/打开一次 ChatCut，回来再继续。不要在检测前问用户任何问题，不要先安装、不要改设置、不要复制素材；本流程图发给仓库或下载代码副本仍是只读准备。
 
 仓库：`https://github.com/ZiOstudio/dsh-video-hybrid`
 
@@ -25,13 +25,25 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
 下文用 `<仓库目录>` 代指 `$dst` 或用户已解压的目录。
 
-## 第 2 步：运行只读预检并拿 JSON
+## 第 1.5 步：先只读检查 ChatCut（第一道门，不过就停）
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<仓库目录>\scripts\check-machine.ps1" -ChatCutOnly -Json
+```
+
+- 只检查 ChatCut，不查硬件、不联网、不安装、不下载、不写文件。看 `chatcutReady` 和 `status`：  
+  - `ready`：找到 `%APPDATA%\ChatCut\chatcut-mcp.cmd`，继续第 2 步完整预检。  
+  - `needs-login`：已有 ChatCut 程序但还没生成 MCP 启动器 → **停下**，告诉用户打开 ChatCut Desktop、注册/登录免费账号并启动一次，再回来重跑这条命令；不要继续硬件检测或安装。  
+  - `missing`：没有检测到 ChatCut → **停下**，告诉用户先去 ChatCut 官网下载安装 Desktop 版、登录免费账号并打开一次；本仓库不附带 ChatCut，也不能用纯网页聊天代替。处理好后重跑这条命令，等它 `ready` 再进第 2 步。  
+- 这一步不需要用户确认安装，只需告知“还缺 ChatCut，先去装，装好叫我”；用户说装好了，就从这条命令重新开始。
+
+## 第 2 步：ChatCut 已就绪后，运行完整只读预检并拿 JSON
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<仓库目录>\scripts\check-machine.ps1" -Json
 ```
 
-- **只读**：不写文件、不联网、不装东西、不改系统设置；只看系统/硬件与已装软件状态。
+- **只读**：不写文件、不联网、不装东西、不改系统设置；只看系统/硬件、ChatCut 与已装依赖状态。完整预检也会返回 `chatcutReady` 与 `readyToInstall`；若发现 ChatCut 又不在了，回到第 1.5 步先停。
 - 不要用 `install.ps1`、不要调用 `winget`、不要改 PATH、不要清目录、不要读素材/密钥/聊天记录。
 - 如果你的环境没有本地 PowerShell 执行能力（纯网页聊天 Agent），说明限制，并把下面这条发给用户自己运行：
 
@@ -51,6 +63,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 | `prerequisitesMissing[]` | 缺 ChatCut Desktop 等前置条件；**DSH 不在必需项里** |
 | `installable[]` | 安装器会自动准备的东西（如 Node、ffmpeg、Qwen 模型约 2.3GB） |
 | `agentsDetected[]` | 仅顺带报告本机检测到哪些 Agent（DSH / Codex / Claude Code / WorkBuddy）；一个都没有也不影响硬件判定 |
+| `checks[]` 中 `node/ffmpeg/qwen` | 已有可用 Node 22+ / 带 libass 的 ffmpeg+ffprobe / 完整兼容的千问运行时与 6 个模型 → 状态 `pass`，安装器会复用不重下；没检测到才标 `installable` 要下载 |
+| `chatcutReady` / `readyToInstall` | 完整预检也会回报 ChatCut 与整体是否可装；只有 `readyToInstall=true`（硬件可装且 ChatCut 就绪）才进入安装建议 |
 | `nextSteps[]` | 建议下一步 |
 
 硬件标准以仓库 `requirements/hardware.json` 为准（Windows 10/11 x64、≥4 核、≥16GB 内存、≥10GB 空余；8GB 只标试验；不要求独显；**不要求 DSH**；ChatCut Desktop 必需）。
@@ -60,17 +74,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 1. **结论**：能装 / 勉强能试 / 不适合装（引用 `verdict`）。
 2. **为什么**：硬件几项（OS、CPU、内存、硬盘空余、显卡）；缺的硬条件放前面。
 3. **还缺什么**：缺 ChatCut Desktop 就先安装或登录一次；缺 Node/ffmpeg/Qwen 说“安装器会自动准备（约 2.3GB 下载）”。没有 DSH **不是**问题；用户用 Codex、Claude Code、WorkBuddy、其他能跑本机 PowerShell 的 Agent 都行。
-4. **下一步**：`canInstall: true` 时告诉用户可运行仓库里的安装器：
+4. **下一步**：只有 `readyToInstall: true`（硬件可装且 ChatCut 就绪）才告诉用户可运行仓库里的安装器；ChatCut 缺失时先按第 1.5 步让用户装好 ChatCut，不要建议安装；硬件不够也先停：  
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File "<仓库目录>\scripts\install.ps1"
    ```
    但**先只报告，不要擅自安装**——等用户明确说“装”再做。
-5. **边界提醒**：预检只能判断硬件/软件条件；ChatCut 登录、显卡加速是否真正有效、真实听写效果，要装完运行 `doctor.mjs` 并做一次小样听写确认。
+5. **已有依赖不重下**：系统已有 Node 22+ 会复用；已有带 libass 的 ffmpeg+ffprobe 会复用；已有完整兼容的 Qwen3-ASR runtime+6 模型（或上次安装的 config/环境变量 `VIDEO_HYBRID_QWEN_ROOT`）会复用。其他牌子的语音模型（Whisper/FunASR 等）不能直接当兼容模型用；存在也不承诺自动替换，缺兼容模型才下约 2.3GB。  
+6. **边界提醒**：预检只能判断硬件/软件条件；ChatCut 登录、显卡加速是否真正有效、真实听写效果，要装完运行 `doctor.mjs` 并做一次小样听写确认。
 
 ## 如果用户随后让你安装
 
 - 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；本机检测到 `.claude` / `.workbuddy` 时也会装专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。
 - 同时把新手完整样式流程卡写到工作区 `新手完整样式流程.md`：默认只停第 4 步校字幕、第 6 步 ChatCut 包装；同一流程已内置于已安装技能与 `AGENTS.md`/`CLAUDE.md`，每步用 ASCII 进度条汇报。
+- **安装器也会先挡 ChatCut**：没检测到 MCP 启动器会在复制套件、下载任何依赖之前就失败退出，并提示先安装/登录/打开 ChatCut；不会白下 2.3GB。已有 Node/ffmpeg/千问完整兼容时不会重复下载。
 - 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / Qwen 路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。
 - 只有用户明确指定时，才加 `-Agents claude,workbuddy` 或 `-Agents generic` 等参数；不要改用户现有的其他技能、规则或 ChatCut 设置。
 - 装完执行安装器自带的 `doctor` 体检；有未通过项如实转告用户，不要声称全部就绪。

@@ -15,7 +15,7 @@
   [switch]$Json
 )
 # install.ps1 —— video-hybrid Windows x64 安装器（不需要管理员；默认全装到当前用户目录）
-# 只做：复制套件 → 准备便携依赖（Node/ffmpeg/Qwen 运行时+模型）→ 写 config.json
+# 只做：先确认 ChatCut 已就绪 → 复用已有可用依赖/按需下载 → 复制套件 → 写 config.json
 #       → 安装技能到通用入口（DSH/Codex/Cursor 等共用）并按需装 Claude Code / WorkBuddy
 #       → 建工作区 AGENTS.md + CLAUDE.md → 跑 doctor 体检。
 # 不安装/不修改任何 Agent 与 ChatCut Desktop 本体，不读取或上传素材。
@@ -55,6 +55,11 @@ try {
   $precheck = & (Join-Path $PSScriptRoot 'check-machine.ps1') -InstallPath $InstallRoot -Json | ConvertFrom-Json
   if (-not $precheck.canInstall) { Fail(($precheck.blockers -join '；') + '（先解决硬件/系统问题再安装）') }
   Say "预检：$($precheck.verdictLabel)"
+  $chatcutMcp = if ($env:CHATCUT_MCP_CMD) { $env:CHATCUT_MCP_CMD } else { Join-Path $env:APPDATA 'ChatCut\chatcut-mcp.cmd' }
+  if (-not (Test-Path -LiteralPath $chatcutMcp -PathType Leaf)) {
+    Fail "ChatCut Desktop 尚未就绪：没有找到本地 MCP 启动器 $chatcutMcp。请先安装 ChatCut Desktop、注册/登录免费账号并启动一次（生成该启动器），再重跑安装器。本次未复制套件、未下载任何依赖、未修改技能或工作区。"
+  }
+  Say "ChatCut 启动器已就绪：$chatcutMcp"
 
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   . (Join-Path $PSScriptRoot 'download-utils.ps1')
@@ -146,6 +151,12 @@ try {
       if ($vout -match '--enable-libass') { $ffmpeg = $c1.Source; $ffprobe = $c2.Source }
     }
   }
+  if (-not $ffmpeg -and $env:DSH_FFMPEG_PATH -and $env:DSH_FFPROBE_PATH) {
+    if ((Test-Path -LiteralPath $env:DSH_FFMPEG_PATH -PathType Leaf) -and (Test-Path -LiteralPath $env:DSH_FFPROBE_PATH -PathType Leaf)) {
+      $vout = (& $env:DSH_FFMPEG_PATH -version 2>$null | Out-String)
+      if ($vout -match '--enable-libass') { $ffmpeg = $env:DSH_FFMPEG_PATH; $ffprobe = $env:DSH_FFPROBE_PATH; Say "复用环境变量指定的 ffmpeg/ffprobe：$ffmpeg" }
+    }
+  }
   if (-not $ffmpeg) {
     $local = Join-Path $InstallRoot 'deps\ffmpeg\bin\ffmpeg.exe'
     if (Test-Path -LiteralPath $local) { $ffmpeg = $local; $ffprobe = Join-Path $InstallRoot 'deps\ffmpeg\bin\ffprobe.exe' }
@@ -173,6 +184,18 @@ try {
   # ---------- 4) 本地千问听写（运行时 + 6 个模型文件，总计约 2.3GB） ----------
   $modelFiles = @('qwen3_asr_encoder_frontend.int4.onnx','qwen3_asr_encoder_backend.int4.onnx','qwen3_asr_llm.q4_k.gguf','qwen3_aligner_encoder_frontend.int4.onnx','qwen3_aligner_encoder_backend.int4.onnx','qwen3_aligner_llm.q4_k.gguf')
   $qwenExe = $null; $qwenModelDir = $null
+  function Find-CompleteQwen([string]$candidate) {
+    if (-not $candidate) { return $null }
+    if (-not (Test-Path -LiteralPath $candidate)) { return $null }
+    $cp = (Resolve-Path -LiteralPath $candidate).Path
+    if (Test-Path -LiteralPath $cp -PathType Leaf) { $cp = Split-Path -Parent $cp }
+    if (Test-Path -LiteralPath (Join-Path $cp 'transcribe.exe') -PathType Leaf) { $rtDir = $cp } else { $rtDir = Join-Path $cp 'Qwen3-ASR-Transcribe' }
+    $exeCand = Join-Path $rtDir 'transcribe.exe'; $mdCand = Join-Path $rtDir 'model'
+    if (-not (Test-Path -LiteralPath $exeCand -PathType Leaf)) { return $null }
+    $missingCand = @($modelFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $mdCand $_) -PathType Leaf) })
+    if ($missingCand.Count -gt 0) { return $null }
+    return [pscustomobject]@{ exe = $exeCand; modelDir = $mdCand }
+  }
   if ($QwenSourceDir) {
     $src = (Resolve-Path -LiteralPath $QwenSourceDir).Path
     if (Test-Path -LiteralPath (Join-Path $src 'transcribe.exe')) { $rt = $src } else { $rt = Join-Path $src 'Qwen3-ASR-Transcribe' }
@@ -187,9 +210,26 @@ try {
       Say "复用已有本地千问配置：$qwenExe"
     }
   }
+  if (-not $qwenExe -and $existingConfig -and $existingConfig.qwenRoot) {
+    $hit = Find-CompleteQwen ([string]$existingConfig.qwenRoot)
+    if ($hit) { $qwenExe = $hit.exe; $qwenModelDir = $hit.modelDir; Say "复用已有本地千问目录：$qwenExe" }
+  }
   if (-not $qwenExe) {
-    $std = Join-Path $InstallRoot 'deps\qwen\Qwen3-ASR-Transcribe'
-    if (Test-Path -LiteralPath (Join-Path $std 'transcribe.exe')) { $qwenExe = Join-Path $std 'transcribe.exe'; $qwenModelDir = Join-Path $std 'model' }
+    foreach ($qenv in @($env:VIDEO_HYBRID_QWEN_ROOT, $env:VIDEO_HYBRID_QWEN_EXE)) {
+      if (-not $qenv) { continue }
+      $hit = Find-CompleteQwen $qenv
+      if ($hit) { $qwenExe = $hit.exe; $qwenModelDir = $hit.modelDir; Say "复用环境变量指定的本地千问运行时与模型：$qwenExe"; break }
+    }
+  }
+  if (-not $qwenExe) {
+    $qwenAuto = @(
+      (Join-Path $InstallRoot 'deps\qwen'),
+      (Join-Path $env:LOCALAPPDATA 'video-hybrid\deps\qwen')
+    )
+    foreach ($qc in $qwenAuto) {
+      $hit = Find-CompleteQwen $qc
+      if ($hit) { $qwenExe = $hit.exe; $qwenModelDir = $hit.modelDir; Say "复用已有本地千问运行时与 6 个模型文件：$qwenExe"; break }
+    }
   }
   if ($qwenExe -and -not (@($modelFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $qwenModelDir $_)) }).Count -eq 0)) {
     if ($QwenSourceDir) { Fail "-QwenSourceDir 的 model 目录缺模型文件：$qwenModelDir" }
@@ -258,7 +298,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.6.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.7.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
