@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.3.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.4.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -102,6 +102,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
 - `-Agents auto`（默认）检测本机 `.claude` / `.workbuddy`；`-Agents claude,workbuddy` 强制；`-Agents generic` 只装公共入口。  
 - 已有同名技能会先备份 `.bak-时间` 再覆盖，不碰你的其他技能。工作区里已有的 `AGENTS.md` / `CLAUDE.md`：**原有内容保留**，本套件规则以 `<!-- video-hybrid:start -->…<!-- video-hybrid:end -->` 块追加或原地更新；需要改原文件前先备份 `.bak-时间`。  
 - **重跑安装器＝安全更新**：没传的 `-Workspace / -ArchiveRoot / -QwenDevice` 会沿用 `config.json` 里的值；已有配置里仍有效的 ffmpeg/Qwen 路径自动复用；只有显式传参才覆盖。自定义过 `-InstallRoot` 的仍要再传同一个安装目录。  
+- **大文件下载可续传、坏包自动重下**：安装器用 Windows 自带 `curl.exe` 下载到 `.part`，网络中断后重跑会从断点继续；已有缓存 zip 会先验证压缩包目录，截断/损坏的不会冒充完整包，会自动删除重下。  
 - 安装器最后自动跑 `doctor`，全绿才算装好。只差 ChatCut 登录时，先打开 ChatCut 登录一次，再在安装目录运行 `doctor`：
 
 ```powershell
@@ -148,6 +149,7 @@ README.md                   本说明
 requirements/hardware.json  硬件/软件门槛唯一标准
 scripts/check-machine.ps1   只读预检 → JSON/人话
 scripts/install.ps1         复制套件、准备依赖、按 Agent 目录装技能、建工作区、体检
+scripts/download-utils.ps1  大文件下载：.part 续传、zip 完整性校验、缓存坏包重下
 tools/video/                13 个纯 Node 剪辑脚本 + chatcut-compat.json（无 npm 依赖、不依赖 DSH 插件）
 skills/video-hybrid/        SKILL.md 模板（安装时替换本机真实路径）
 templates/AGENTS.md         工作区硬规则模板（生成 AGENTS.md 与 CLAUDE.md）

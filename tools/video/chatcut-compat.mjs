@@ -69,18 +69,18 @@ export function compatSummary(c) {
  */
 export async function inspectChatCut(cc, { launcherPath = defaultLauncherPath(), probes = true } = {}) {
   const info = getLauncherInfo(launcherPath)
-  const tools = await cc.tools()
+  const tools = await cc.tools(20000)
   const names = new Set(tools.map((t) => t.name))
   const missingTools = COMPAT.requiredTools.filter((n) => !names.has(n))
   const probeResults = {}
   if (probes && missingTools.length === 0) {
     try {
-      const bill = extractJson(await cc.call('read_billing', {}))
+      const bill = extractJson(await cc.call('read_billing', {}, 12000))
       const ok = Boolean(bill && typeof bill === 'object' && Number.isFinite(Number(bill.availableCredits)) && 'availableCredits' in bill)
       probeResults.read_billing = { ok, detail: ok ? `availableCredits=${bill.availableCredits}` : '没有返回数值 availableCredits（积分核对契约变了）' }
     } catch (e) { probeResults.read_billing = { ok: false, detail: String(e.message || e).slice(0, 300) } }
     try {
-      const proj = extractJson(await cc.call('list_projects', {}))
+      const proj = extractJson(await cc.call('list_projects', {}, 12000))
       const ok = Boolean(proj && typeof proj === 'object' && Array.isArray(proj.projects))
       probeResults.list_projects = { ok, detail: ok ? `projects=${proj.projects.length}` : '没有返回 projects 数组（只读接口形状变了）' }
     } catch (e) { probeResults.list_projects = { ok: false, detail: String(e.message || e).slice(0, 300) } }

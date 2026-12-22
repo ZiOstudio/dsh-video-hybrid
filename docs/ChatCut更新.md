@@ -2,6 +2,8 @@
 
 ChatCut Desktop 会自动更新。本套件不改它的更新设置，但会把“更新后还能不能安全剪”变成每次开工前的一次**零积分只读体检**，而不是等剪到一半才报错。
 
+**更新进行中也安全**：如果体检正好撞上 ChatCut 自动更新/重启，MCP 初始化默认 30 秒超时（doctor 20 秒），超时会清理本次拉起的整棵子进程树并报“可能正在更新，请稍后重试”，不会让安装器或命令一直挂着。ChatCut 更新完成后重跑即可。
+
 ## 自动怎么应对
 
 每次运行 `chatcut-bridge.mjs build / finish / dual`，在创建项目、上传、导出之前，会先做 `chatcut-compat.mjs`：
@@ -35,6 +37,7 @@ ChatCut Desktop 会自动更新。本套件不改它的更新设置，但会把�
 - 不要绕过检查去手改 `chatcut-result.json` 或硬跑导出；先在 ChatCut 里确认版本是否刚升级完、重开一次 Desktop、再跑 `chatcut-bridge.mjs doctor`。
 - 输出里的 `missing` 指出缺了哪些工具；`probes` 指出是 `read_billing` 还是 `list_projects` 的返回形状变了。
 - **临时回滚**：如果更新前备份过整个 ChatCut 应用目录（例如 `D:\ChatCut-backup-0.12.23`），先关 ChatCut，把当前安装目录改名保留，再把备份复制回原路径；启动后确认版本，必要时先断网/暂停自动更新，避免再次被升级。不要删用户数据目录 `%APPDATA%\ChatCut`。
+- **更新还没落地/正在重启**：若报 `ChatCut 本地 MCP 初始化失败/超时……可能正在自动更新`，先等 ChatCut 更新完成、重新打开 Desktop，再跑 `doctor`；不要在更新中途反复重试写项目。探针本身没有副作用。
 - **等适配**：维护者按新版工具更新 `chatcut-compat.json`，必要时改 `chatcut-bridge.mjs` 的调用；`tests/test-chatcut-compat.mjs` 覆盖 tested / untested / 缺工具 / 账单形状变化 / 列表形状变化。`tests/README.md` 也明确要求更新 ChatCut 后先小样实测再改版本清单。
 
 ## 为什么不是“检测到新版本就一律拒绝”

@@ -12,7 +12,7 @@
  * 由它操作已登录的 ChatCut Desktop。只调用白名单工具（项目/时间线/字幕/本地导出/只读账单），
  * 绝不调用内置 ChatCut Agent、生成类或付费导出工具。
  */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import os from 'node:os'
 import fs from 'node:fs'
@@ -33,6 +33,14 @@ export async function createChatCut(opts = {}) {
   const pending = new Map()
   let stderrTail = ''
   let closed = false
+  const killTree = () => {
+    const pid = child.pid
+    if (!pid) return
+    try { child.stdin.end() } catch {}
+    if (process.platform === 'win32') {
+      try { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }) } catch {}
+    } else { try { child.kill('SIGKILL') } catch {} }
+  }
   child.stdout.setEncoding('utf8')
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', (d) => { stderrTail = (stderrTail + d).slice(-4000) })
@@ -69,13 +77,24 @@ export async function createChatCut(opts = {}) {
     pending.set(id, { resolve, reject, timer })
     write({ jsonrpc: '2.0', id, method, params }).catch((e) => { pending.delete(id); clearTimeout(timer); reject(e) })
   })
-  // initialize（启动 server 可能要几秒）
-  const init = await request('initialize', {
-    protocolVersion: '2025-06-18',
-    capabilities: {},
-    clientInfo: { name: clientName, version: '1.0.0' },
-  }, opts.initTimeoutMs || 60000)
-  await write({ jsonrpc: '2.0', method: 'notifications/initialized' })
+  // initialize（启动 server 可能要几秒）；超时/失败必须清理整个子进程树，不能让安装体检/桥挂着不退
+  const initTimeoutMs = opts.initTimeoutMs || 30000
+  let init
+  try {
+    init = await request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: clientName, version: '1.0.0' },
+    }, initTimeoutMs)
+    await write({ jsonrpc: '2.0', method: 'notifications/initialized' })
+  } catch (e) {
+    closed = true
+    for (const [, p] of pending) { clearTimeout(p.timer); try { p.reject(new Error('ChatCut MCP 初始化失败')) } catch {} }
+    pending.clear()
+    killTree()
+    const stderrHint = stderrTail.trim() ? `；stderr：${stderrTail.trim().slice(-300)}` : ''
+    throw new Error(`ChatCut 本地 MCP 初始化失败/超时（${Math.round(initTimeoutMs / 1000)}s）：${e.message}${stderrHint}。若 ChatCut 正在自动更新或正在重启，请等更新结束并重开 Desktop 后再试`)
+  }
   const serverInfo = init?.serverInfo || {}
 
   async function call(name, args = {}, timeoutMs = defaultTimeout) {
@@ -101,13 +120,15 @@ export async function createChatCut(opts = {}) {
   async function close() {
     if (closed) return
     try { await request('tools/list', {}, 1500).catch(() => {}) } catch {}
-    try { child.stdin.end() } catch {}
-    try { child.kill() } catch {}
+    closed = true
+    for (const [, p] of pending) { clearTimeout(p.timer); try { p.reject(new Error('ChatCut MCP 已关闭')) } catch {} }
+    pending.clear()
+    killTree()
     await new Promise((r) => setTimeout(r, 120))
   }
   return {
     serverInfo, call, data, unwrap, close,
-    async tools() { const r = await request('tools/list', {}); return r.tools || [] },
+    async tools(timeoutMs = defaultTimeout) { const r = await request('tools/list', {}, timeoutMs); return r.tools || [] },
   }
 }
 
@@ -141,7 +162,7 @@ if (isMain) {
   const cc = await createChatCut({ clientName: 'chatcut-mcp-cli' })
   try {
     if (cmd === 'doctor') {
-      const tools = await cc.tools()
+      const tools = await cc.tools(30000)
       console.log(JSON.stringify({ ok: true, server: { name: cc.serverInfo?.name, version: cc.serverInfo?.version }, tools: tools.length }, null, 2))
     } else if (cmd === 'tools') {
       const tools = await cc.tools()

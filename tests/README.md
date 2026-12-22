@@ -1,5 +1,14 @@
 # 测试记录与维护者回归
 
+## v1.4.0 下载可靠性回归
+
+15. **下载工具离线测试**：`powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-download-utils.ps1` 通过——有效 zip 可读；坏包/截断包被拒；有效缓存不重复下载；损坏缓存自动删除并重下一次；缺失缓存下载一次并校验。  
+   初版用 `tar -tf` 误把截断包当有效（bsdtar 返回 0），已改用 `.NET ZipFile.OpenRead` 读中央目录；`EAP=Stop` 下 tar 把坏包 stderr 当终止错误的问题也随之消除。  
+16. **真实下载小文件**：`Download-To` 用 Windows 自带 `curl.exe` 从 raw.githubusercontent 下载 `VERSION`，成功后 `.part` 已原子改名，内容为当时远端 `1.3.0`，没有残留分片。  
+17. **安装器回归**：点源 `download-utils.ps1` 后隔离安装退出 0、`doctor` 全过、技能版本正确、`app\scripts\download-utils.ps1` 存在。**未实际重下 2.3GB 全量包**；断点续传的 curl 退出码路径与缓存修复路径由单测和真实小文件覆盖，超大文件全量仅做代码路径检查。  
+18. **真实撞上 ChatCut 自动更新（2026-12-22）**：本机 ChatCut 从实测基线 0.12.23 自动升到 0.12.27。更新中途旧代码的 MCP 初始化等 20 秒超时后子进程树未清、Node 因管道还开着不退出，导致安装器体检挂住；已修 `chatcut-mcp.mjs`：初始化默认 30 秒超时、失败/超时/close 用 `taskkill /T /F` 清树并拒绝 pending；探针 tools/list 20 秒、两个工具各 12 秒；新增 `tests\test-mcp-timeout.mjs` 用假启动器验证 1.45 秒拒绝、子进程已结束、测试进程干净退出。  
+19. **更新完成后的真实新版本探测**：0.12.27 已安装并重开；仓库 doctor 返回 `ok=true, verdict=untested-version`、app 0.12.27 / MCP 0.2.0、必需工具 `missing=[]`、`read_billing` 成功（积分 3）、`list_projects` 成功（12 个项目）；工具总数当时读到 101（稍后另一次 105，未作为阻断条件）→ 符合设计：版本变了、核心接口与只读探针通过，警告继续，结果写 `chatcut` 块。本机正在用的 live 桥也同步了这个修复，doctor 同样 `untested-version`。**未在 0.12.27 上跑真实 build/finish 导出小样**，所以基线仍留 0.12.23，不把它冒充已验证版本。  
+
 ## v1.3.0 ChatCut 更新护栏回归
 
 11. **纯离线契约测试**：`node tests\test-chatcut-compat.mjs` 通过——模拟 `tested`、app 版本更新为 `0.13.0` 得 `untested-version` 且 `compatible=true`、缺 `edit_item` 得 `incompatible` 且探针不执行、`read_billing` 没有数值 `availableCredits` 得 `incompatible`、`list_projects` 没有 `projects` 数组得 `incompatible`。不需要启动 ChatCut 或账号。

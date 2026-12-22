@@ -57,19 +57,7 @@ try {
   Say "预检：$($precheck.verdictLabel)"
 
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  function Ensure-Dir([string]$p) { if (-not (Test-Path -LiteralPath $p)) { New-Item -ItemType Directory -Force -Path $p | Out-Null } }
-  function Download-To([string]$url, [string]$dest) {
-    Ensure-Dir (Split-Path -Parent $dest)
-    Say "下载：$url"
-    try { Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing -TimeoutSec 600 } catch { Fail "下载失败：$url`n$($_.Exception.Message)`n检查网络/代理后重试。" }
-    if (-not (Test-Path -LiteralPath $dest) -or (Get-Item -LiteralPath $dest).Length -lt 1) { Fail "下载结果为空：$url" }
-  }
-  function Expand-Zip([string]$zip, [string]$dest) {
-    Ensure-Dir $dest
-    $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
-    if ($tar) { & $tar.Source -xf $zip -C $dest; if ($LASTEXITCODE -ne 0) { Fail "解压失败：$zip" } }
-    else { Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force }
-  }
+  . (Join-Path $PSScriptRoot 'download-utils.ps1')
   function Copy-Tree([string]$src, [string]$dst) {
     if (-not (Test-Path -LiteralPath $src)) { Fail "缺少安装源：$src（请完整解压仓库后重试）" }
     Ensure-Dir $dst
@@ -217,9 +205,9 @@ try {
       $rtZip = Join-Path $dl 'Qwen3-ASR-Transcribe-20260223.zip'
       $asrZip = Join-Path $dl 'Qwen3-ASR-1.7B-gguf.zip'
       $alignZip = Join-Path $dl 'Qwen3-ForceAligner-0.6B-gguf.zip'
-      if (-not (Test-Path -LiteralPath $rtZip)) { Download-To "$base/v0.1/Qwen3-ASR-Transcribe-20260223.zip" $rtZip }
-      if (-not (Test-Path -LiteralPath $asrZip)) { Download-To "$base/models/Qwen3-ASR-1.7B-gguf.zip" $asrZip }
-      if (-not (Test-Path -LiteralPath $alignZip)) { Download-To "$base/models/Qwen3-ForceAligner-0.6B-gguf.zip" $alignZip }
+      Get-OrDownload-Zip "$base/v0.1/Qwen3-ASR-Transcribe-20260223.zip" $rtZip
+      Get-OrDownload-Zip "$base/models/Qwen3-ASR-1.7B-gguf.zip" $asrZip
+      Get-OrDownload-Zip "$base/models/Qwen3-ForceAligner-0.6B-gguf.zip" $alignZip
       # 先解压运行时，找到 transcribe.exe 所在目录
       $exDir = Join-Path $tmp 'runtime'
       Expand-Zip $rtZip $exDir
@@ -270,7 +258,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.3.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.4.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
