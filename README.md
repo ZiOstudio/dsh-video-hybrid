@@ -6,9 +6,14 @@
 > 适用条件：这个 Agent 能打开链接读仓库内容，并且能在这台 Windows 上读写文件、运行 PowerShell。纯网页聊天、不读链接正文或不执行本机命令的 AI 不适用。
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.10.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.11.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
+
+### v1.11 新增：默认「讲解动画」＋可单独分享的技能包
+
+- **每片默认自动配讲解动画**：不再只是文字卡，而是生动活泼、有角色动作/物件变化的**全屏概念动画**（奶油纸底＋墨线＋黄围巾火柴人）。由 Agent 读已校字幕/字级时间，挑 3–4 个值得演的概念点，写纯 SVG/CSS/JS 动画并抽帧自修，经 ChatCut 原生 MG 推到 **V2「讲解动画」轨**，对白级词落时，保留原口播声；默认开启、0 ChatCut 积分。它折叠在原第 5 步内部（5b），**仍是 8 步、仍只在第 4 步校字幕和第 6 步 ChatCut 看片/包装停下**；用户明确说“这条不要动画/只做素净纯口播”才跳过。安装器会把配套技能装到同一 Agent skills 根；命令行工具 `tools/video/anim-insert.mjs` 负责落位与回读，`verify` 自动追加动画检查。
+- **可单独发给别人的独立技能**：`chatcut-explainer-anim` 自带 SKILL/README/落位脚本/三份运行依赖/四份已验收动画母版，**不依赖 video-hybrid 也能用**（需要对方有 ChatCut Desktop、本地 Agent、Node，以及一个已有口播项目/字幕）。源码在 [skills/chatcut-explainer-anim](skills/chatcut-explainer-anim/)；Release 另附独立 zip `chatcut-explainer-anim-v1.11.0.zip`，解压到 `%USERPROFILE%\.agents\skills\` 即可。“一句话”是触发方式，不代表新概念零修改一次过；详见该目录 [README](skills/chatcut-explainer-anim/README.md)。
 
 ---
 
@@ -132,6 +137,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 - 套件与依赖：`%LOCALAPPDATA%\video-hybrid\`
 - 公共技能：`%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`（DSH / Codex 等共用）
+- **配套独立技能**：`%USERPROFILE%\.agents\skills\chatcut-explainer-anim\`（v1.11+ 自动安装；含 SKILL/README/scripts/library，可单独发别人用；检测到 `.claude`/`.workbuddy` 时也装到对应 skills 根）
 - 检测到 `.claude` / `.workbuddy` 时，额外写对应专属技能；不存在的目录不会硬建
 - 专用工作区：`%USERPROFILE%\Documents\video-hybrid-workspace\`（自动写好 `AGENTS.md`、`CLAUDE.md` 和 **`新手完整样式流程.md`**；规则与技能正文都内置同一套流程，不是只多放一份说明书）
 - 成品与原片归档：`%USERPROFILE%\Videos\video-hybrid\`（`成品\<片名>\`、`视频原素材\<片名>\`）
@@ -187,7 +193,7 @@ node "$env:LOCALAPPDATA\video-hybrid\tools\video\doctor.mjs"
 ```
 
 - 开工先列全流程、显示 `[--------] 0/8`；完成 1–3 后停在 `[###-----] 3/8`，请你在 `工作\<片名>\subs-draft.srt` 校字幕。**等你说「字幕校好了」才送进 ChatCut。**  
-- 你说“字幕校好了”后，Agent 自动做第 5 步 `build`，明确通知“已送进 ChatCut”，停在 `[#####---] 5/8`；你在 ChatCut 里玩字幕样式、小样模板、小窗、音乐等，或口述让 Agent 经本地 MCP 代调。**等你说「调好了 / 可以导出」才导出。**  
+- 你说“字幕校好了”后，Agent 自动做第 5 步 `build`；v1.11+ 默认还做 **5b 讲解动画**：读稿挑概念→写全屏概念动画→本地抽帧自检→`anim-insert.mjs apply/check` 推到 ChatCut 的 V2「讲解动画」轨并隐藏重叠字幕。之后明确通知“已送进 ChatCut，讲解动画也贴好了”，停在 `[#####---] 5/8`；你在 ChatCut 里玩字幕样式、小样模板、小窗、音乐等，或口述让 Agent 经本地 MCP 代调。**等你说「调好了 / 可以导出」才导出。** 动画在 5b 就已落位，不会和你第 6 步的音乐/样式包装抢操作；只是别在动画时段上叠全屏模板或改动前段切点。  
 - 你确认后 Agent 自动做 7–8 步：本地导出、交付说明、归档、verify，回报验收结果与成片路径；你只看片，要改就回 ChatCut 再出 v2。  
 - **默认执行**：你可在发素材时说“默认做到校字幕 / 送进 ChatCut / 导出交付”，Agent 直接做到该步再停。跨过第 4 步会标注“字幕由 Agent 代校”；跨过第 6 步且你未给包装要求时按素净默认版，并说明没做额外包装。审美、付费、异常或终点含糊时仍先停下提醒。  
 - 上面每一项都写进公共 `SKILL.md`、工作区 `AGENTS.md`/`CLAUDE.md` 和安装器；不是只上传一份没人读的模板。详见 [templates/BEGINNER_STYLE_FLOW.md](templates/BEGINNER_STYLE_FLOW.md)。

@@ -581,6 +581,39 @@ if (mode === 'verify') {
       }
     }
   }
+  // 可选增项：讲解动画插片（没有 animations-state.json 的片子零影响；有则核对回执、帧位、字幕隐藏与积分）
+  {
+    const animStateFile = path.join(work, 'animations-state.json')
+    if (isFile(animStateFile)) {
+      let anim = null
+      try { anim = JSON.parse(fs.readFileSync(animStateFile, 'utf8')) } catch (e) { errors.push('animations-state.json 不是有效 JSON：' + e.message) }
+      if (anim) {
+        const aerr = (m) => errors.push('讲解动画：' + m)
+        const coverList = Array.isArray(anim.covers) ? anim.covers : []
+        report.animations = { count: coverList.length, ids: coverList.map((c) => c?.id).filter(Boolean), trackId: anim.trackId || null, captionsHidden: Array.isArray(anim.captions?.hidden) ? anim.captions.hidden.length : null, creditsBefore: anim.creditsBefore ?? null, creditsAfter: anim.creditsAfter ?? null, covers: coverList.map((c) => ({ id: c?.id || null, itemId: c?.itemId || null, startFrame: c?.startFrame ?? null, endFrame: c?.endFrame ?? null })) }
+        if (anim.version !== 1) aerr(`animations-state.json version 应为 1，收到 ${JSON.stringify(anim.version)}`)
+        if (!coverList.length) aerr('animations-state.json covers 为空')
+        if (anim.creditsBefore == null || anim.creditsAfter == null) aerr('animations-state.json 缺积分前后记录')
+        else if (anim.creditsBefore !== anim.creditsAfter) aerr(`积分变化 ${anim.creditsBefore} → ${anim.creditsAfter}，违反点数零消耗`)
+        if (report.route !== 'chatcut-main') aerr(`找到 animations-state.json，但这一版不是 ChatCut 主台（route=${report.route || 'unknown'}）；讲解动画只支持主台 ChatCut 渲染`)
+        if (build && anim.projectId && anim.projectId !== build.projectId) aerr(`animations-state.projectId 与 chatcut-build 不一致`)
+        if (build && anim.timelineId && anim.timelineId !== build.timelineId) aerr(`animations-state.timelineId 与 chatcut-build 不一致`)
+        const fpsA = Number(anim.fps || build?.fps || 0)
+        const totalFramesA = Number(build?.totalFrames || anim.totalFrames || 0)
+        const sortedA = [...coverList].filter((c) => c && Number.isInteger(c.startFrame) && Number.isInteger(c.durationFrames)).sort((a, b) => a.startFrame - b.startFrame)
+        if (sortedA.length !== coverList.length) aerr('有插片的 startFrame/durationFrames 不是整数')
+        for (let i = 0; i < sortedA.length; i++) {
+          const c = sortedA[i], end = c.startFrame + c.durationFrames
+          if (!c.id || !c.itemId || !c.assetId || !c.trackId) aerr(`插片 ${c.id || i} 缺 id/itemId/assetId/trackId 回执`)
+          if (c.startFrame < 0 || c.durationFrames < 1) aerr(`插片 ${c.id || i} 帧位无效 [${c.startFrame},+${c.durationFrames})`)
+          if (totalFramesA && end > totalFramesA) aerr(`插片 ${c.id || i} endFrame ${end} 超出时间线 ${totalFramesA} 帧`)
+          if (Number.isInteger(c.endFrame) && c.endFrame !== end) aerr(`插片 ${c.id || i} endFrame ${c.endFrame} ≠ startFrame+durationFrames ${end}`)
+          if (i > 0 && c.startFrame < sortedA[i - 1].startFrame + sortedA[i - 1].durationFrames) aerr(`插片 ${sortedA[i - 1].id} 与 ${c.id} 重叠`)
+          if (fpsA > 0 && (c.durationFrames / fpsA < 2.9 || c.durationFrames / fpsA > 8.2)) warnings.push(`讲解动画 ${c.id}：时长 ${(c.durationFrames / fpsA).toFixed(2)}s 超出建议 3–8s`)
+        }
+      }
+    }
+  }
   // 成片可解码（不是空壳或改名假文件）
   if (finalPath && isFile(finalPath) && fs.statSync(finalPath).size > 0) {
     const probe = spawnSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height,duration:format=duration', '-of', 'json', finalPath], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 })

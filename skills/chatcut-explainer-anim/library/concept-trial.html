@@ -1,0 +1,383 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f7efd9; }
+  .stage { position: absolute; inset: 0; overflow: hidden; background: #f7efd9; }
+  svg { display: block; width: 100%; height: 100%; }
+  text { font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="scene" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dotGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <circle cx="28" cy="28" r="3.2" fill="#1c1a17" opacity="0.075"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe178" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#ffe178" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="1080" height="1920" fill="#f7efd9"/>
+  <rect width="1080" height="1920" fill="url(#dotGrid)"/>
+  <circle cx="330" cy="200" r="390" fill="url(#halo)" opacity="0.65"/>
+  <g stroke="#1c1a17" stroke-width="6" stroke-linejoin="round" fill="#ffc93c">
+    <path id="tw1" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(930,520)"/>
+    <path id="tw2" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(120,500) scale(0.7)"/>
+  </g>
+
+  <!-- 地面 -->
+  <ellipse cx="370" cy="1548" rx="310" ry="17" fill="#1c1a17" opacity="0.10"/>
+  <path d="M64 1540 H1016" stroke="#1c1a17" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- 行动搭出的台阶 -->
+  <g id="blocks"></g>
+
+  <!-- 顶上的“进步”星 -->
+  <g id="goal">
+    <g id="goalRays" opacity="0" stroke="#ffb800" stroke-width="11" stroke-linecap="round"></g>
+    <g id="goalStarWrap">
+      <path id="goalStar" fill="#ffe6a0" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round" opacity="0.45"/>
+      <text id="goalText" x="0" y="15" text-anchor="middle" font-size="44" font-weight="900" fill="#1c1a17" opacity="0.35">进步</text>
+    </g>
+  </g>
+
+  <!-- 右上角：试错成本表 -->
+  <g id="meter">
+    <rect x="-160" y="-88" width="320" height="176" rx="26" fill="#1c1a17" opacity="0.14" transform="translate(8,9)"/>
+    <rect x="-160" y="-88" width="320" height="176" rx="26" fill="#fffdf6" stroke="#1c1a17" stroke-width="9"/>
+    <text x="0" y="-28" text-anchor="middle" font-size="42" font-weight="900" fill="#1c1a17" letter-spacing="2">试错成本</text>
+    <text x="0" y="56" text-anchor="middle" font-size="86" font-weight="900" fill="#1c1a17">¥ 0</text>
+  </g>
+  <g id="zeroPops"></g>
+
+  <!-- 火柴人（外层负责升降，内层负责人体） -->
+  <g id="manOuter">
+    <g id="man">
+      <ellipse cx="320" cy="1547" rx="128" ry="15" fill="#1c1a17" opacity="0.12"/>
+      <path id="tail2" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+      <path id="tail1" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+      <path id="legL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="legR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="footL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+      <path id="footR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+      <path id="torso" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+      <path id="armL" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="armR" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle id="handL" r="11" fill="#1c1a17"/>
+      <circle id="handR" r="11" fill="#1c1a17"/>
+      <path id="collarInk" fill="none" stroke="#1c1a17" stroke-width="38" stroke-linecap="round"/>
+      <path id="collar" fill="none" stroke="#ffc93c" stroke-width="24" stroke-linecap="round"/>
+      <g id="head">
+        <circle r="64" fill="#fffdf6" stroke="#1c1a17" stroke-width="12"/>
+        <g class="expr" data-expr="normal">
+          <path d="M-35 -28 H-14 M14 -28 H35" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+          <circle class="eyeNL" cx="-22" cy="-4" r="7.5" fill="#1c1a17"/>
+          <circle class="eyeNR" cx="22" cy="-4" r="7.5" fill="#1c1a17"/>
+          <path d="M-18 22 Q0 36 18 22" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        </g>
+        <g class="expr" data-expr="happy" opacity="0">
+          <path d="M-36 -28 Q-22 -39 -10 -28 M10 -28 Q22 -39 36 -28" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+          <path d="M-34 0 Q-22 -15 -10 0 M10 0 Q22 -15 34 0" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+          <path d="M-24 20 Q0 48 24 20" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="-43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+          <circle cx="43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+        </g>
+        <g class="expr" data-expr="determined" opacity="0">
+          <path d="M-38 -30 L-13 -22 M38 -30 L13 -22" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="-22" cy="-3" r="7.5" fill="#1c1a17"/>
+          <circle cx="22" cy="-3" r="7.5" fill="#1c1a17"/>
+          <path d="M-17 24 Q0 30 17 24" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- 庆祝彩纸 -->
+  <g id="confetti"></g>
+</svg>
+</div>
+
+<script type="module">
+/* =====================================================================
+   火柴人概念动画 · 零成本试错，每一次行动都是向上的台阶
+   1080×1920 · 8.0s；纯 SVG/CSS/JS，确定性 timeSeconds
+   ===================================================================== */
+const DUR = 8.0, CX = 320, FLOOR = 1540, R = 64;
+const INK = '#1c1a17', YELLOW = '#ffc93c';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const easeInOutCubic = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = (x, c1 = 1.70158) => { x = clamp(x); const c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const fr = (n) => Math.round(n * 100) / 100;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const STEP_H = 96;
+const ACTIONS = [
+  { k: 1, S: 1.05, L: 1.50 },
+  { k: 2, S: 1.95, L: 2.38 },
+  { k: 3, S: 2.82, L: 3.24 },
+  { k: 4, S: 3.68, L: 4.09 },
+  { k: 5, S: 4.52, L: 4.93 },
+];
+const LABELS = ['第1次行动', '第2次行动', '第3次行动', '第4次行动', '第5次行动'];
+
+function liftAt(t) {
+  let lift = 0;
+  for (const a of ACTIONS) {
+    if (t <= a.S) continue;
+    const T = a.L - a.S;
+    if (t < a.L) {
+      const u = (t - a.S) / T;
+      lift += STEP_H * (u - 1.5 * Math.sin(Math.PI * u)); // 腾空抛物线
+    } else {
+      const age = t - a.L;
+      lift += STEP_H * (1 + Math.exp(-age * 9) * Math.sin(age * 24) * 0.085);
+    }
+  }
+  return lift;
+}
+function airborneAt(t) {
+  for (const a of ACTIONS) {
+    if (t >= a.S && t <= a.L + 0.10) {
+      const fadeIn = easeOutCubic((t - a.S) / 0.16);
+      const fadeOut = clamp((a.L + 0.12 - t) / 0.18);
+      return Math.max(0, Math.min(fadeIn, fadeOut));
+    }
+  }
+  return 0;
+}
+
+function ik(sx, sy, hx, hy, l1, l2, dir) {
+  let dx = hx - sx, dy = hy - sy;
+  let d = Math.hypot(dx, dy);
+  const dmax = l1 + l2 - 0.5, dmin = Math.abs(l1 - l2) + 0.5;
+  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; }
+  if (d < dmin) d = dmin;
+  const base = Math.atan2(dy, dx);
+  const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const ang = Math.acos(cosA);
+  const theta = base + dir * ang;
+  return { ex: sx + l1 * Math.cos(theta), ey: sy + l1 * Math.sin(theta), hx: sx + d * Math.cos(base), hy: sy + d * Math.sin(base) };
+}
+function starPoints(cx, cy, R1, R2, n = 5) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const ang = -Math.PI / 2 + i * Math.PI / n;
+    const r = i % 2 === 0 ? R1 : R2;
+    pts.push((cx + Math.cos(ang) * r).toFixed(1) + ',' + (cy + Math.sin(ang) * r).toFixed(1));
+  }
+  return pts.join(' ');
+}
+
+export default function mount({ root, props }) {
+  const $ = (s) => root.querySelector(s);
+  const attr = (n, a, v) => n.setAttribute(a, String(v));
+  const el = {
+    manOuter: $('#manOuter'), man: $('#man'), head: $('#head'),
+    tail1: $('#tail1'), tail2: $('#tail2'), legL: $('#legL'), legR: $('#legR'), footL: $('#footL'), footR: $('#footR'), torso: $('#torso'),
+    armL: $('#armL'), armR: $('#armR'), handL: $('#handL'), handR: $('#handR'), collarInk: $('#collarInk'), collar: $('#collar'),
+    goal: $('#goal'), goalStarWrap: $('#goalStarWrap'), goalStar: $('#goalStar'), goalText: $('#goalText'), goalRays: $('#goalRays'),
+    meter: $('#meter'), blocks: $('#blocks'), zeroPops: $('#zeroPops'), confetti: $('#confetti'), tw1: $('#tw1'), tw2: $('#tw2'),
+  };
+  const exprEls = Array.from(root.querySelectorAll('#head .expr'));
+
+  // 目标星：五角星 + 放射线 + 文字
+  const GOAL_X = 320, GOAL_Y = 196;
+  attr(el.goalStar, 'd', 'M ' + starPoints(0, 0, 112, 60).split(' ').join(' L ') + ' Z');
+  const rays = [];
+  for (let i = 0; i < 12; i++) {
+    const l = document.createElementNS(SVG_NS, 'line');
+    const ang = i * Math.PI / 6;
+    const r1 = 138, r2 = i % 2 === 0 ? 192 : 166;
+    l.setAttribute('x1', fr(Math.cos(ang) * r1)); l.setAttribute('y1', fr(Math.sin(ang) * r1));
+    l.setAttribute('x2', fr(Math.cos(ang) * r2)); l.setAttribute('y2', fr(Math.sin(ang) * r2));
+    el.goalRays.appendChild(l); rays.push(l);
+  }
+
+  // 五块行动台阶
+  const blockEls = [];
+  for (const a of ACTIONS) {
+    const top = FLOOR - a.k * STEP_H;
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.innerHTML = `<rect x="-260" y="-48" width="520" height="96" rx="18" fill="${INK}" opacity="0.15" transform="translate(8,8)"/>
+      <rect x="-260" y="-48" width="520" height="96" rx="18" fill="${YELLOW}" stroke="${INK}" stroke-width="10"/>
+      <path d="M-236 -33 H236" stroke="#fff2c4" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+      <text x="150" y="17" text-anchor="middle" font-size="44" font-weight="900" fill="${INK}">${LABELS[a.k - 1]}</text>`;
+    g.style.display = 'none';
+    el.blocks.appendChild(g);
+    blockEls.push({ g, k: a.k, top, S: a.S, L: a.L, appear: a.S + 0.09 });
+  }
+
+  // 每次行动 +¥0 飘字
+  const pops = [];
+  for (const a of ACTIONS) {
+    const t = document.createElementNS(SVG_NS, 'text');
+    t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '54'); t.setAttribute('font-weight', '900');
+    t.setAttribute('fill', '#ff6b4a'); t.setAttribute('stroke', INK); t.setAttribute('stroke-width', '7'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke-linejoin', 'round');
+    t.textContent = '+¥0'; t.setAttribute('opacity', '0');
+    el.zeroPops.appendChild(t); pops.push({ node: t, L: a.L, idx: a.k });
+  }
+
+  // 彩纸
+  const CONFETTI_COLORS = ['#ffc93c', '#ff8a65', '#7fd4ff', '#a78bfa', '#79c98b', '#ffd84d'];
+  const confetti = [];
+  for (let i = 0; i < 18; i++) {
+    const isStar = i % 4 === 0;
+    let n;
+    if (isStar) { n = document.createElementNS(SVG_NS, 'path'); n.setAttribute('d', 'M0 -15 Q3 -3 15 0 Q3 3 0 15 Q-3 3 -15 0 Q-3 -3 0 -15 Z'); n.setAttribute('fill', CONFETTI_COLORS[i % 6]); n.setAttribute('stroke', INK); n.setAttribute('stroke-width', '4'); }
+    else if (i % 3 === 0) { n = document.createElementNS(SVG_NS, 'circle'); n.setAttribute('r', '9'); n.setAttribute('fill', CONFETTI_COLORS[i % 6]); }
+    else { n = document.createElementNS(SVG_NS, 'rect'); n.setAttribute('x', '-12'); n.setAttribute('y', '-7'); n.setAttribute('width', '24'); n.setAttribute('height', '14'); n.setAttribute('rx', '3'); n.setAttribute('fill', CONFETTI_COLORS[i % 6]); n.setAttribute('stroke', INK); n.setAttribute('stroke-width', '3.5'); }
+    n.setAttribute('opacity', '0'); el.confetti.appendChild(n);
+    const ang = (-Math.PI * 0.95) + (i / 17) * (Math.PI * 0.9) + (i % 2 ? 0.08 : -0.05);
+    const speed = 300 + (i * 97 % 280);
+    confetti.push({ node: n, ang, speed, delay: 5.86 + (i % 5) * 0.035, spin: (i % 2 ? 1 : -1) * (240 + i * 31), isStar });
+  }
+
+  function render({ timeSeconds }) {
+    const t = Math.max(0, Math.min(DUR, Number(timeSeconds) || 0));
+    const lift = liftAt(t);
+    const air = airborneAt(t);
+    const finalArms = clamp((t - 5.04) / 0.40);
+
+    // ----- 背景微光 -----
+    const joy = clamp((t - 4.93) / 0.7);
+    el.tw1.setAttribute('opacity', fr(0.5 + 0.32 * Math.sin(t * 3.0 + 0.4) + joy * 0.18));
+    el.tw2.setAttribute('opacity', fr(0.5 + 0.32 * Math.sin(t * 3.3 + 2.0)));
+
+    // ----- 目标星：每行动一次亮一分 -----
+    let done = 0; for (const a of ACTIONS) if (t >= a.L) done++;
+    const goalP = t < 4.93 ? (0.16 + 0.84 * ((done + 0.35 * air) / 5)) : easeOutBack(clamp((t - 4.93) / 0.65), 1.6);
+    const gp = clamp(t < 4.93 ? done / 5 + air * 0.06 : 1);
+    const pulse = t >= 4.93 ? 1 + 0.07 * Math.exp(-(t - 4.93) * 5) * Math.sin((t - 4.93) * 22) : 1;
+    const bob = t >= 4.93 ? Math.sin((t - 4.93) * 4.2) * 5 : Math.sin(t * 2.2) * 2;
+    attr(el.goal, 'transform', `translate(${GOAL_X} ${fr(GOAL_Y + bob)})`);
+    attr(el.goalStarWrap, 'transform', `scale(${fr((0.92 + 0.11 * gp) * pulse)}) rotate(${fr(t >= 4.93 ? Math.sin((t - 4.93) * 4.2) * 2.6 : 0)})`);
+    el.goalStar.setAttribute('fill', gp > 0.98 ? YELLOW : `rgb(${Math.round(lerp(242, 255, gp))},${Math.round(lerp(232, 201, gp))},${Math.round(lerp(205, 60, gp))})`);
+    el.goalStar.setAttribute('opacity', fr(0.45 + 0.55 * gp));
+    el.goalText.setAttribute('opacity', fr(0.35 + 0.65 * gp));
+    if (t >= 4.93) {
+      const rayP = easeOutBack(clamp((t - 4.93) / 0.55), 1.3);
+      el.goalRays.setAttribute('opacity', fr(clamp((t - 4.93) / 0.35)));
+      el.goalRays.setAttribute('transform', `rotate(${fr((t - 4.93) * 28)}) scale(${fr(0.72 + 0.28 * rayP + 0.025 * Math.sin(t * 7))})`);
+    } else { el.goalRays.setAttribute('opacity', '0'); }
+    attr(el.goalText, 'font-size', fr(44 * (0.92 + 0.11 * gp)));
+
+    // ----- 试错成本表：出现并保持 ¥0 -----
+    const mIn = easeOutBack(clamp((t - 0.28) / 0.38), 1.4);
+    let mPulse = 0; for (const a of ACTIONS) { const age = t - a.L; if (age >= 0 && age < 0.4) mPulse += Math.exp(-age * 9) * Math.sin(age * 26) * 0.06; }
+    attr(el.meter, 'transform', `translate(826 262) scale(${fr(mIn * (1 + mPulse))}) rotate(${fr(-2 + Math.sin(t * 1.7) * 1.2)})`);
+    el.meter.style.opacity = String(clamp((t - 0.28) / 0.12));
+    for (const p of pops) {
+      const age = t - p.L;
+      if (age < 0 || age > 0.72) { p.node.setAttribute('opacity', '0'); continue; }
+      const u = age / 0.72;
+      const op = u < 0.12 ? u / 0.12 : Math.max(0, 1 - (u - 0.12) / 0.88);
+      p.node.setAttribute('opacity', fr(op));
+      p.node.setAttribute('transform', `translate(${fr(600 - (p.idx - 1) * 12 + Math.sin(u * 9 + p.idx) * 8)} ${fr(220 - u * 90)}) rotate(${fr(-8 + u * 12)})`);
+    }
+
+    // ----- 台阶 -----
+    for (const b of blockEls) {
+      if (t < b.appear) { b.g.style.display = 'none'; continue; }
+      b.g.style.display = 'inline';
+      const pop = easeOutBack(clamp((t - b.appear) / 0.30), 2.2);
+      let sy = 1;
+      const age = t - b.L;
+      if (age >= 0) sy = 1 - Math.exp(-age * 12) * Math.sin(age * 42) * 0.085;
+      attr(b.g, 'transform', `translate(370 ${fr(b.top + 48 + (1 - pop) * 46 + (1 - sy) * 30)}) scale(${fr(0.55 + 0.45 * pop)} ${fr(pop * sy)})`);
+    }
+
+    // ----- 火柴人 -----
+    const intro = t < 0.46 ? easeOutBack(clamp(t / 0.40), 1.2) : 1;
+    const introY = (1 - intro) * 230;
+    attr(el.manOuter, 'transform', `translate(0 ${fr(-lift + introY)})`);
+    el.man.style.opacity = String(clamp(t / 0.10));
+
+    const hipY = 1272, neckY = 900 + R - 3, shY = neckY + (hipY - neckY) * 0.115;
+    const cy = 900 + Math.sin(t * 2.1) * 1.2 * (1 - air);
+    const legTuck = air * 0.8;
+    const spread = lerp(72, 46, legTuck);
+    const ankleY = FLOOR - 6 - legTuck * 12;
+    const legL = ik(CX, hipY, CX - spread, ankleY, 137, 137, 1);
+    const legR = ik(CX, hipY, CX + spread, ankleY, 137, 137, -1);
+    attr(el.legL, 'd', `M ${CX} ${hipY} L ${fr(legL.ex)} ${fr(legL.ey)} L ${fr(legL.hx)} ${fr(legL.hy)}`);
+    attr(el.legR, 'd', `M ${CX} ${hipY} L ${fr(legR.ex)} ${fr(legR.ey)} L ${fr(legR.hx)} ${fr(legR.hy)}`);
+    attr(el.footL, 'd', `M ${fr(legL.hx)} ${fr(legL.hy)} L ${fr(legL.hx - 32)} ${fr(legL.hy + 4)}`);
+    attr(el.footR, 'd', `M ${fr(legR.hx)} ${fr(legR.hy)} L ${fr(legR.hx + 32)} ${fr(legR.hy + 4)}`);
+    attr(el.torso, 'd', `M ${CX} ${neckY - 2} L ${CX} ${hipY}`);
+    attr(el.head, 'transform', `translate(${CX} ${fr(cy)}) rotate(${fr(air * -3 + finalArms * Math.sin(t * 5) * 2.5)})`);
+
+    // 手臂目标
+    let handTL, handTR;
+    const restL = { x: CX - 106, y: hipY - 38 }, restR = { x: CX + 106, y: hipY - 38 };
+    const upL = { x: CX - 166, y: shY - 95 }, upR = { x: CX + 166, y: shY - 95 };
+    handTL = { x: lerp(restL.x, upL.x, air), y: lerp(restL.y, upL.y, air) };
+    handTR = { x: lerp(restR.x, upR.x, air), y: lerp(restR.y, upR.y, air) };
+    if (finalArms > 0) {
+      // 双手托住顶上的星星底部（世界坐标 → 人物本地坐标）
+      const ty = GOAL_Y + 108 + lift;
+      const fa = easeOutBack(finalArms, 1.3);
+      handTL = { x: lerp(handTL.x, GOAL_X - 52, fa), y: lerp(handTL.y, ty, fa) };
+      handTR = { x: lerp(handTR.x, GOAL_X + 52, fa), y: lerp(handTR.y, ty, fa) };
+    }
+    const armL = ik(CX - 3, shY, handTL.x, handTL.y, 142, 140, -1);
+    const armR = ik(CX + 3, shY, handTR.x, handTR.y, 142, 140, 1);
+    attr(el.armL, 'd', `M ${CX - 3} ${fr(shY)} L ${fr(armL.ex)} ${fr(armL.ey)} L ${fr(armL.hx)} ${fr(armL.hy)}`);
+    attr(el.armR, 'd', `M ${CX + 3} ${fr(shY)} L ${fr(armR.ex)} ${fr(armR.ey)} L ${fr(armR.hx)} ${fr(armR.hy)}`);
+    attr(el.handL, 'cx', fr(armL.hx)); attr(el.handL, 'cy', fr(armL.hy)); attr(el.handR, 'cx', fr(armR.hx)); attr(el.handR, 'cy', fr(armR.hy));
+
+    // 围巾
+    const wave = Math.sin(t * 10.5) * (11 + 11 * air + 4 * finalArms);
+    attr(el.collarInk, 'd', `M ${CX - 40} ${neckY + 4} Q ${CX} ${neckY + 31} ${CX + 40} ${neckY + 4}`);
+    attr(el.collar, 'd', `M ${CX - 40} ${neckY + 4} Q ${CX} ${neckY + 31} ${CX + 40} ${neckY + 4}`);
+    attr(el.tail1, 'd', `M ${CX - 28} ${neckY + 16} C ${CX - 92} ${neckY + 2 + wave} ${CX - 142} ${neckY + 34 - wave} ${CX - 196} ${neckY + 18 + wave * 0.55} L ${CX - 162} ${neckY + 50 - wave * 0.35} C ${CX - 112} ${neckY + 54 + wave} ${CX - 72} ${neckY + 46} ${CX - 30} ${neckY + 34} Z`);
+    attr(el.tail2, 'd', `M ${CX - 30} ${neckY + 22} C ${CX - 78} ${neckY + 20 + wave * 0.8} ${CX - 112} ${neckY + 44 - wave * 0.6} ${CX - 150} ${neckY + 38 + wave * 0.45} L ${CX - 128} ${neckY + 62 - wave * 0.3} C ${CX - 92} ${neckY + 62 + wave * 0.8} ${CX - 62} ${neckY + 50} ${CX - 30} ${neckY + 39} Z`);
+
+    // 表情
+    let expr = 'normal';
+    let joyAge = 99; for (const a of ACTIONS) if (t >= a.L && t < a.L + 0.26) joyAge = Math.min(joyAge, t - a.L);
+    if (joyAge < 0.26) expr = 'happy';
+    if (t >= 2.05 && t < 4.5 && joyAge >= 0.26) expr = 'determined';
+    if (t >= 4.93) expr = 'happy';
+    if (t < 0.5) expr = 'normal';
+    for (const g of exprEls) g.setAttribute('opacity', g.getAttribute('data-expr') === expr ? '1' : '0');
+    // 正常脸在开场时仰望上方星星、微带笑意
+    const lookUp = (t < 0.98 || (joyAge >= 0.26 && expr === 'normal')) ? 1 : 0;
+    const eL = root.querySelector('.eyeNL'), eR = root.querySelector('.eyeNR');
+    if (eL) { attr(eL, 'cx', -22); attr(eL, 'cy', -4 - lookUp * 3); attr(eR, 'cx', 22); attr(eR, 'cy', -4 - lookUp * 3); }
+
+    // ----- 彩纸 -----
+    for (const c of confetti) {
+      const age = t - c.delay;
+      if (age < 0 || age > 1.25) { c.node.setAttribute('opacity', '0'); continue; }
+      const x = GOAL_X + Math.cos(c.ang) * c.speed * age;
+      const y = GOAL_Y - 10 + Math.sin(c.ang) * c.speed * age + 380 * age * age;
+      const op = age < 0.08 ? age / 0.08 : Math.max(0, 1 - (age - 0.08) / 1.17);
+      attr(c.node, 'opacity', fr(op));
+      attr(c.node, 'transform', `translate(${fr(x)} ${fr(y)}) rotate(${fr(c.spin * age)}) scale(${fr(c.isStar ? 1.05 + 0.25 * Math.sin(age * 12) : 1)})`);
+    }
+  }
+
+  render({ timeSeconds: 0 });
+  return { update() {}, render, dispose() {} };
+}
+
+/* 本地预览钩子：只在 ?__preview=1 时自动挂载 */
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('__preview') === '1') {
+    const m = mount({ root: document.documentElement, props: {}, timeline: {}, viewport: { width: 1080, height: 1920 } });
+    m.render({ timeSeconds: Number(q.get('t') || 0) });
+    window.__seek = (t) => m.render({ timeSeconds: Number(t) || 0 });
+  }
+} catch (e) {}
+</script>
+</body>
+</html>

@@ -88,7 +88,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 
 ## 如果用户随后让你安装
 
-- 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；本机检测到 `.claude` / `.workbuddy` 时也会装专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。
+- 默认 `install.ps1` 会把技能装到公共入口 `%USERPROFILE%\.agents\skills\video-hybrid\SKILL.md`；v1.11+ 还在同一 skills 根安装配套独立技能 `chatcut-explainer-anim\`（默认讲解动画插片，含 scripts/library，可单独分享）。本机检测到 `.claude` / `.workbuddy` 时也会装对应专属副本，并把工作区规则写成 `AGENTS.md` 和 `CLAUDE.md`。  
 - 同时把新手完整样式流程卡写到工作区 `新手完整样式流程.md`：默认只停第 4 步校字幕、第 6 步 ChatCut 包装；同一流程已内置于已安装技能与 `AGENTS.md`/`CLAUDE.md`，每步用 ASCII 进度条汇报。
 - **安装器也会先挡 ChatCut**：没检测到 MCP 启动器会在复制套件、下载任何依赖之前就失败退出，并提示先安装/登录/打开 ChatCut；不会白下 2.3GB。已有 Node/ffmpeg 或任一兼容本地听写引擎（Qwen / whisper.cpp / faster-whisper）时不会重复下载默认千问。
 - 重跑安装器时，未显式传的 `-Workspace / -ArchiveRoot / -QwenDevice` 以及已有 `config.json` 里仍有效的 ffmpeg / 听写引擎路径会自动沿用；别人已有的 `AGENTS.md` / `CLAUDE.md` 不会被清空，本套件规则以带 `<!-- video-hybrid:start/end -->` 标记的块追加或更新，原文件先备份。

@@ -24,6 +24,14 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - **用户指定“默认做到第 X 步”= 本次授权终点**：到 X 就停并提示下一步，不必每个中间关口都停。默认到校字幕→做到 1–3 停；默认到送进 ChatCut→按授权代校并标注，做到 5 停；默认到导出/交付且未给包装要求→按素净默认版做完 6–8（默认字幕样式、无额外音乐/花字/小窗），并说明未做额外包装。
 - **操作模式不对时先停提醒捋流程**：开工声明本次是“新手完整样式流”还是“默认验收/素净版”；用户想手动拖原片进 ChatCut、还没说校好/调好就要继续、把默认由用户做的步骤换成 Agent 代做但未授权、终点含糊，或 ChatCut 版本/积分/付费生成/工具返常异常时，先停下说清当前第几步、轮到谁、是否继续，不硬跑。
 
+### 默认增项：讲解动画插片（v1.11+ 默认开启，仍 8 步）
+
+- **默认每片做，用户不需要每次开口要**；只有用户明确说「这条不要讲解动画 / 只做素净纯口播 / 赶时间不做动画」才跳过并在交付里注明。折叠在**第 5 步内部的 5b**：`5a build` → `5b 讲解动画`（Agent 自动选概念、写动画、抽帧自检、推入落位）→ 完成后才停在 `5/8` 告诉用户“已送进 ChatCut，讲解动画也贴好了，现在轮到你包装”。不新增第 9 步、不新增人工关口。
+- **配套独立技能**：`chatcut-explainer-anim`（安装器装到各 Agent skills 根的同名目录；也可单独下载 GitHub Release 的 `chatcut-explainer-anim-v<版本>.zip` 给别人用）。做 5b 前完整读取它的 `SKILL.md`，走其中的创作、原生 MG、时间锚点、质检与工具规则。仍只停在原第 4 步校字幕、第 6 步 ChatCut 看片/发修改；用户只想先看插片单时说「先给我看插片单」才另停。
+- **内容标准**：奶油纸＋墨线＋黄围巾火柴人的生动概念动画，每段 3–8 秒全屏不透明，只挑 3–4 个值得“演”的概念；放大字卡/淡入淡出花字不是动画。片头片尾留人像，C 段之间回人像；固定帧位按最终口播时间线锚定。
+- **工具**：`anim-insert.mjs apply --work <工作>` 推全屏 MG 到 V2「讲解动画」轨、隐藏与插段重叠字幕（其余照常）、写 `animations-state.json`；`check --work <工作> --render` 只读核对时间线与原生抽帧。整片导出后 `verify` 若发现 `animations-state.json` 会自动追加核对动画回执、区间、积分。母版固定在安装目录 `skills\chatcut-explainer-anim\library\`；当次复制到 `<工作>\animations\` 改，应用后别移动/删除源 HTML（ChatCut MG 链接源文件）。
+- **边界**：MG 只出画面无音轨、原口播继续；ChatCut 本地渲染/导出 0 点；不调用内置 Agent/AI 生成/云导出。第 6 步改音乐/字幕样式/包装不冲突，但动画区间内别让新增全屏模板压上去；用户裁切/移动切点后固定帧位不会跟随，要重核重贴。默认要动画的片子 ChatCut 不可用就停下说明，不拿本地 `full` 无声量替代；仅有明确不要动画/接受降级才走旧兜底。
+
 ## 用户已拍板（2026-12-20 / 2026-12-20e）
 
 - **所有片子默认走 ChatCut 主台**：纯口播、纯录屏、屏录+自拍小窗三支都走。**本地 `full` 只作兜底**（断网、ChatCut 登录不了、紧急出片才用），不默认走；本地 `draft` 也只是兜底预览。
@@ -80,6 +88,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - `qwen-video-asr.mjs` + `asr/`：本地听写适配层。`asr/discover.mjs` 只读盘点已有引擎/模型；`contract.mjs` 统一输出与校验；`index.mjs` 选择并调用 qwen3 / whisper-cpp / faster-whisper。段级时间戳引擎自动降级并标记，无可用引擎直接失败；不消耗 ChatCut 转录。
 - `chatcut-mcp.mjs`：ChatCut Desktop 本地 MCP 客户端（stdio JSON-RPC，零依赖，直接接官方 `chatcut-mcp.cmd`）。
 - `chatcut-bridge.mjs`：三座桥 `build / finish / dual` + `doctor`。
+- `anim-insert.mjs`：默认 5b 讲解动画工具。`apply --work <工作> [--plan animations.json] [--dry-run] [--keep-captions]` 推 MG/隐藏重叠字幕/写 state；`check --work <工作> [--render]` 只读核对。
 - `render-final.mjs`：本地兜底渲染器；同时导出 `buildCues` 给 jianqi 生成 SRT 初稿复用。
 - `delivery.mjs`：生成 `交付说明.md`（`adopt`/`full` 调用）。
 - `doctor.mjs`：安装体检（只读）。
@@ -92,6 +101,8 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" takes --work <工作目录>
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" script --work <工作目录> [--script 脚本.md]
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" build --work <工作目录> [--input <源视频>] [--cuts <cuts.json>] [--srt <字幕.srt>] [--new]
+& "{{NODE_EXE}}" "{{TOOLS_DIR}}\anim-insert.mjs" apply --work <工作目录> [--plan animations.json] [--dry-run] [--keep-captions]   # 默认5b：build 后讲解动画落位/隐藏重叠字幕/写 animations-state.json
+& "{{NODE_EXE}}" "{{TOOLS_DIR}}\anim-insert.mjs" check --work <工作目录> [--render]   # 默认5b只读回读/原生抽帧
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" finish --work <工作目录> [--resolution 480p|720p|1080p] [--out <手动导出的mp4>]   # 默认 1080p；4K/native 硬拦截；落盘后自动 verify，未过退出非零；--out 记 manual-out，需 verify --allow-manual-export
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" dual --main "<本地素材副本：屏录>" --phone "<本地素材副本：手机>" --work "<工作目录>" --export
 & "{{NODE_EXE}}" "{{TOOLS_DIR}}\hybrid.mjs" adopt --work <工作目录> --video <ChatCut 导出的 mp4> [--title <片名>]
@@ -123,6 +134,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 3. **可选：挑 Take / 脚本对照（ChatCut 外，我自动）**：多遍重录跑 `takes` 出 `blocks.json` 候选（五信号：ASR 置信度 0.30 / 口癖 0.20 / 句子完整性 0.20 / 语速 0.15 / 有声静音比 0.15；Qwen 适配的置信度恒为 1.0，该信号与尾词低置信判据不具区分力，实际靠其余信号），只出候选不自动删；写了脚本跑 `script` 出《脚本对照.md》（漏说/重说/多说）。
 4. **字幕本地人校（ChatCut 外，你手动或我按你意见改）**：在 `subs-draft.srt` 里改错别字/专有名词，只改字不动时间轴；专有名词必须人过一遍。**改完才进 ChatCut**。
 5. **建 ChatCut 主台项目（本地命令驱动 ChatCut）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" build --work <工作目录> [--input <源视频>]`。新建本地项目 `<片名> · ChatCut主台`（画布/帧率跟源片，帧率就近吸附 ≤60），按 `cuts.json` 保留区间逐段摆 V1 首尾相接；`subs-draft.srt` 按 SRT 自带时间码导入字幕轨（不靠 ChatCut 自动识别、不触发转录）；原片导入 `skipTranscription: true`。产出 ChatCut 项目 + `chatcut-build.json`。**素材进 ChatCut 只有 `build`（单路）和 `dual`（双机位同步）两个入口**；禁止手动把原片拖进 ChatCut（会自动触发云端转录），必须手动导入时先确认不会触发自动转录。
+   **默认 5b 讲解动画（除非用户说本条不要）**：按配套技能 `chatcut-explainer-anim` 做——读校好字幕/文稿与字级时间，在 `<工作>\animations\*.html` 写纯 SVG/CSS/JS 全屏概念动画（参考其 `library\` 母版，本地 Chrome `?__preview=1&t=<秒>` 多帧自检），写 `animations.json`；确认 ChatCut Desktop 运行后 `anim-insert.mjs apply --work <工作>` → `check --work <工作> --render`，写完 `animations-state.json` 且检查通过才停在第 6 步。此阶段用户不动手，仍只停第 4、6 步。
 6. **ChatCut 里剪辑与包装（ChatCut 内，你手动或我经 MCP）**：拖/裁/排轨/静音/小窗微调；字幕改字、套 49 套内置样式（含 20 套动态）、逐词强调、字幕动画；文字模板、动效模板、Design Style（32 套口播包装）；自定义花字/动效由我经 MCP 写模板；官方曲库 311 首音乐/516 个音效、淡入淡出、自动 ducking、音频效果。都是 0 点。**主台没有单独的本地 720p 粗剪**——ChatCut 时间线本身可预览，粗剪/细调都在 ChatCut 里。
 7. **导出 + 接回收尾（导出在 ChatCut，收尾回本地）**：`& "{{NODE_EXE}}" "{{TOOLS_DIR}}\chatcut-bridge.mjs" finish --work <工作目录>` → ChatCut Desktop **本地导出**（默认 1080p，免费无水印 0 点，禁止云导出；只允许 ≤1080p 本地导出）→ `hybrid adopt`：`final-vN.mp4`、`交付说明.md`（另存 `交付说明-vN.md` 快照）、`state.json`、`chatcut-result.json`；归档到 `{{ARCHIVE_ROOT}}\成品\<片名>\<片名>-vN.mp4` 与 `<片名>-vN-交付说明.md`。`vN` 是导出版本号，每次 `finish` 递增。`finish` 末尾自动跑只读 `verify`；正常自动导出有 `exportSource=chatcut-local-export` 与 `exportTaskId`；`--out <手动导出的mp4>` 记 `manual-out`，不冒充自动导出。归档不覆盖同名不同内容旧版本（冲突报警、不进待同步）。
 8. **改版链条（在 ChatCut 内完成）**：看导出的成片 → 发现问题直接在 ChatCut 里改字幕/切点/样式/小窗/音乐 → ChatCut 重新本地导出（重跑 `chatcut-bridge finish` 时由 ChatCut Desktop 执行）→ `finish` 收尾（`hybrid adopt` 出交付说明并归档）→ 成品落到 `{{ARCHIVE_ROOT}}\成品\<片名>\<片名>-vN.mp4` 与 `<片名>-vN-交付说明.md`，`vN` 递增。**不在本地成片上二次编辑，没有本地审阅页/feedback/apply/watch。**

@@ -367,7 +367,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.10.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.11.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills
@@ -393,6 +393,26 @@ try {
   $skillTarget = Install-SkillCopy $SkillRoot '通用入口：DSH / Codex / Cursor / Copilot / Gemini CLI 等'
   if ($wantClaude) { [void](Install-SkillCopy $ClaudeSkillRoot 'Claude Code') }
   if ($wantWorkBuddy) { [void](Install-SkillCopy $WorkBuddySkillRoot 'WorkBuddy') }
+
+  # 配套独立技能 chatcut-explainer-anim：自带脚本/母版；每个启用的 Agent skills 根都装一份，可脱离 video-hybrid 单独使用
+  $animSrc = Join-Path $InstallRoot 'skills\chatcut-explainer-anim'
+  if (-not (Test-Path -LiteralPath (Join-Path $animSrc 'SKILL.md'))) { $animSrc = Join-Path $repoRoot 'skills\chatcut-explainer-anim' }
+  if (-not (Test-Path -LiteralPath (Join-Path $animSrc 'SKILL.md'))) { Fail '缺少 skills\chatcut-explainer-anim\SKILL.md（讲解动画配套技能），请用完整仓库重新安装' }
+  function Install-AnimSkillCopy([string]$root, [string]$label) {
+    $animDir = Join-Path $root 'chatcut-explainer-anim'
+    Ensure-Dir $animDir
+    $target = Join-Path $animDir 'SKILL.md'
+    if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination ($target + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force }
+    Copy-Item -Path (Join-Path $animSrc '*') -Destination $animDir -Recurse -Force
+    $animText = ([IO.File]::ReadAllText((Join-Path $animSrc 'SKILL.md'), $utf8NoBom)).Replace('{{VERSION}}', $kitVersion)
+    [IO.File]::WriteAllText($target, $animText, $utf8NoBom)
+    [void]$installedSkills.Add([ordered]@{ agent = "$label · 讲解动画"; path = $target; kind = 'companion' })
+    Say "配套技能（$label）：$target" | Out-Null
+    return $target
+  }
+  $animSkillTarget = Install-AnimSkillCopy $SkillRoot '通用入口：DSH / Codex / Cursor / Copilot / Gemini CLI 等'
+  if ($wantClaude) { [void](Install-AnimSkillCopy $ClaudeSkillRoot 'Claude Code') }
+  if ($wantWorkBuddy) { [void](Install-AnimSkillCopy $WorkBuddySkillRoot 'WorkBuddy') }
 
   # ---------- 7) 建专用工作区（已有别人的 AGENTS.md/CLAUDE.md 保留原文，以带标记的块追加/更新） ----------
   Ensure-Dir $Workspace
@@ -459,7 +479,7 @@ try {
     Say "套件已安装，但体检还有未通过项（见上）。补齐后重跑：`"$node`" `"$toolsDir\doctor.mjs`""
   }
   if ($Json) {
-    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; skills = @($installedSkills); agentsRequested = @($agentList); workspace = $Workspace; workspaceRules = @($workspaceRules); beginnerGuide = $flowTarget; archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
+    [ordered]@{ ok = ($docCode -eq 0); installRoot = $InstallRoot; skill = $skillTarget; animSkill = $animSkillTarget; skills = @($installedSkills); agentsRequested = @($agentList); workspace = $Workspace; workspaceRules = @($workspaceRules); beginnerGuide = $flowTarget; archiveRoot = $config.archiveRoot; config = $config; doctorExit = $docCode; log = @($script:log) } | ConvertTo-Json -Depth 8
   }
   exit $docCode
 } catch {

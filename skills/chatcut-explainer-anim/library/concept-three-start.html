@@ -1,0 +1,395 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f7efd9; }
+  .stage { position: absolute; inset: 0; overflow: hidden; background: #f7efd9; }
+  svg { display: block; width: 100%; height: 100%; }
+  text { font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="scene" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dotGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <circle cx="28" cy="28" r="3.2" fill="#1c1a17" opacity="0.075"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe178" stop-opacity="0.85"/><stop offset="100%" stop-color="#ffe178" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="#f7efd9"/>
+  <rect width="1080" height="1920" fill="url(#dotGrid)"/>
+  <circle cx="780" cy="910" r="430" fill="url(#halo)" opacity="0.6"/>
+  <g stroke="#1c1a17" stroke-width="6" stroke-linejoin="round" fill="#ffc93c">
+    <path id="tw1" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(104,300)"/>
+    <path id="tw2" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(1000,352) scale(0.68)"/>
+  </g>
+  <ellipse cx="770" cy="1475" rx="270" ry="20" fill="#1c1a17" opacity="0.09"/>
+  <path d="M64 1540 H1016" stroke="#1c1a17" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- 三个“开始”按钮面板 -->
+  <g id="panel">
+    <rect x="-245" y="-410" width="490" height="820" rx="44" fill="#1c1a17" opacity="0.14" transform="translate(10,12)"/>
+    <rect x="-245" y="-410" width="490" height="820" rx="44" fill="#fffdf6" stroke="#1c1a17" stroke-width="11"/>
+    <g id="buttons"></g>
+    <g id="rings"></g>
+  </g>
+
+  <!-- 先拍：吐出来的拍立得 -->
+  <g id="polaroid" opacity="0">
+    <rect x="-112" y="-130" width="230" height="262" rx="10" fill="#1c1a17" opacity="0.16" transform="translate(9,11)"/>
+    <rect x="-112" y="-130" width="230" height="262" rx="10" fill="#fffdf6" stroke="#1c1a17" stroke-width="9"/>
+    <rect x="-88" y="-106" width="176" height="168" rx="6" fill="#ffe8a3" stroke="#1c1a17" stroke-width="6"/>
+    <circle cx="0" cy="-36" r="38" fill="#fffdf6" stroke="#1c1a17" stroke-width="8"/>
+    <path d="M-24 -44 Q0 -62 24 -44" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="-14" cy="-38" r="4.5" fill="#1c1a17"/><circle cx="14" cy="-38" r="4.5" fill="#1c1a17"/>
+    <path d="M-14 -22 Q0 -8 14 -22" fill="none" stroke="#1c1a17" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-40 26 Q0 50 40 26 L46 58 L-46 58 Z" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <text x="0" y="107" text-anchor="middle" font-size="34" font-weight="900" fill="#1c1a17">第一条</text>
+  </g>
+
+  <!-- 先发：飞出的小纸飞机 -->
+  <g id="planeDots"></g>
+  <g id="plane" opacity="0">
+    <path d="M-36 8 L40 -28 L14 30 L2 10 Z M2 10 L40 -28" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+  <g id="flash1" opacity="0">
+    <path id="flashStar" fill="#fff4b8" stroke="#ffb800" stroke-width="9" stroke-linejoin="round"/>
+  </g>
+  <g id="heroStars"></g>
+
+  <!-- 疑虑气泡 -->
+  <g id="bubbles"></g>
+
+  <!-- 火柴人 -->
+  <g id="man">
+    <ellipse id="manShadow" cx="240" cy="1547" rx="132" ry="15" fill="#1c1a17" opacity="0.12"/>
+    <path id="tail2" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="tail1" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="legL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="legR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="footL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="footR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="torso" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="armL" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="armR" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="handL" r="11" fill="#1c1a17"/><circle id="handR" r="11" fill="#1c1a17"/>
+    <path id="collarInk" fill="none" stroke="#1c1a17" stroke-width="38" stroke-linecap="round"/>
+    <path id="collar" fill="none" stroke="#ffc93c" stroke-width="24" stroke-linecap="round"/>
+    <g id="head">
+      <circle r="64" fill="#fffdf6" stroke="#1c1a17" stroke-width="12"/>
+      <g class="expr" data-expr="normal">
+        <path d="M-35 -28 H-14 M14 -28 H35" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="-22" cy="-4" r="7.5" fill="#1c1a17"/><circle cx="22" cy="-4" r="7.5" fill="#1c1a17"/>
+        <path d="M-18 22 Q0 36 18 22" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="worried" opacity="0">
+        <path d="M-36 -22 L-14 -34 M14 -34 L36 -22" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="-24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="-20" cy="-1" r="4.6" fill="#1c1a17"/><circle cx="20" cy="-1" r="4.6" fill="#1c1a17"/>
+        <path d="M-22 29 Q-11 21 0 29 T22 29" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="determined" opacity="0">
+        <path d="M-39 -27 L-13 -17 M39 -27 L13 -17" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="-23" cy="-3" r="8" fill="#1c1a17"/><circle cx="23" cy="-3" r="8" fill="#1c1a17"/>
+        <path d="M-19 25 Q0 29 19 23" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="happy" opacity="0">
+        <path d="M-36 -28 Q-22 -39 -10 -28 M10 -28 Q22 -39 36 -28" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-34 0 Q-22 -15 -10 0 M10 0 Q22 -15 34 0" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <path d="M-24 20 Q0 48 24 20" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="-43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/><circle cx="43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</div>
+
+<script type="module">
+/* =====================================================================
+   火柴人概念动画 · 不等完美：先拍、先发、先露脸
+   1080×1920 · 8.0s；纯 SVG/CSS/JS 确定性时间函数
+   ===================================================================== */
+const DUR = 8.0, CX = 240, FLOOR = 1540, R = 64, INK = '#1c1a17', YELLOW = '#ffc93c';
+const T_B = [0.35, 0.80, 1.25];        // 三个顾虑气泡出现
+const T_POP = [3.02, 3.16, 3.30];      // “潦草就潦草了”阶段：气泡逐个戳破
+const T_SHRUG = 3.02, T_READY = 3.74;
+const T_PRESS = [4.28, 5.28, 6.88];    // 对齐口播：先拍(315.18) / 先发(316.18) / 先露脸(317.78)，封面起点 310.90
+const PANEL_X = 770, PANEL_Y = 1010, BTN_Y = [-235, 0, 235];
+const ACCENTS = ['#ffc93c', '#ff9c82', '#7fd4ff'];
+const PALE = ['#ffe9a8', '#ffd0bf', '#cdebf9'];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const easeOutCubic = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const easeInOutCubic = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = (x, c1 = 1.70158) => { x = clamp(x); const c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const fr = (n) => Math.round(n * 100) / 100;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function ik(sx, sy, hx, hy, l1, l2, dir) {
+  let dx = hx - sx, dy = hy - sy; let d = Math.hypot(dx, dy);
+  const dmax = l1 + l2 - 0.5, dmin = Math.abs(l1 - l2) + 0.5;
+  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; }
+  if (d < dmin) d = dmin;
+  const base = Math.atan2(dy, dx);
+  const ang = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  const theta = base + dir * ang;
+  return { ex: sx + l1 * Math.cos(theta), ey: sy + l1 * Math.sin(theta), hx: sx + d * Math.cos(base), hy: sy + d * Math.sin(base) };
+}
+function burstPath(n, R1, R2, jit = 0.1) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n; const r = (i % 2 === 0 ? R1 : R2) * (1 + Math.sin(i * 5.17 + 0.3) * jit); pts.push((Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1)); }
+  return 'M ' + pts.join(' L ') + ' Z';
+}
+const cubic = (p0, p1, p2, p3, u) => {
+  const v = 1 - u;
+  return { x: v * v * v * p0.x + 3 * v * v * u * p1.x + 3 * v * u * u * p2.x + u * u * u * p3.x, y: v * v * v * p0.y + 3 * v * v * u * p1.y + 3 * v * u * u * p2.y + u * u * u * p3.y };
+};
+const cubicD = (p0, p1, p2, p3, u) => {
+  const v = 1 - u;
+  return { dx: 3 * v * v * (p1.x - p0.x) + 6 * v * u * (p2.x - p1.x) + 3 * u * u * (p3.x - p2.x), dy: 3 * v * v * (p1.y - p0.y) + 6 * v * u * (p2.y - p1.y) + 3 * u * u * (p3.y - p2.y) };
+};
+const PLANE = { p0: { x: 646, y: 1010 }, p1: { x: 560, y: 820 }, p2: { x: 470, y: 480 }, p3: { x: 540, y: 220 } };
+
+const ICON = {
+  cam: `<rect x="-42" y="-24" width="84" height="56" rx="13" fill="#1c1a17"/><rect x="-16" y="-36" width="30" height="16" rx="5" fill="#1c1a17"/><circle cx="0" cy="5" r="19" fill="#fffdf6"/><circle cx="0" cy="5" r="11" fill="#1c1a17"/><circle cx="7" cy="-2" r="3.5" fill="#fffdf6"/>`,
+  plane: `<path d="M-42 6 L40 -30 L14 32 L2 10 Z M2 10 L40 -30" fill="#fffdf6" stroke="#1c1a17" stroke-width="7" stroke-linejoin="round"/>`,
+  face: `<circle r="38" fill="#fffdf6" stroke="#1c1a17" stroke-width="7"/><circle cx="-13" cy="-8" r="5" fill="#1c1a17"/><circle cx="13" cy="-8" r="5" fill="#1c1a17"/><path d="M-16 10 Q0 28 16 10" fill="none" stroke="#1c1a17" stroke-width="6" stroke-linecap="round"/><circle cx="-24" cy="8" r="6" fill="#ff8a65" opacity="0.5"/><circle cx="24" cy="8" r="6" fill="#ff8a65" opacity="0.5"/>`,
+};
+const BUTTONS = [
+  { id: 'btn1', label: '先拍', icon: 'cam', y: BTN_Y[0], press: T_PRESS[0], accent: ACCENTS[0], pale: PALE[0] },
+  { id: 'btn2', label: '先发', icon: 'plane', y: BTN_Y[1], press: T_PRESS[1], accent: ACCENTS[1], pale: PALE[1] },
+  { id: 'btn3', label: '先露脸', icon: 'face', y: BTN_Y[2], press: T_PRESS[2], accent: ACCENTS[2], pale: PALE[2] },
+];
+const BUBBLES = [
+  { text: '颜值够吗？', x: 186, y: 500, w: 310, rot: -4 },
+  { text: '背景太乱？', x: 466, y: 318, w: 310, rot: 3 },
+  { text: '还没准备好？', x: 812, y: 470, w: 356, rot: -3 },
+];
+
+export default function mount({ root }) {
+  const $ = (s) => root.querySelector(s);
+  const attr = (n, a, v) => n.setAttribute(a, String(v));
+  const el = {
+    panel: $('#panel'), buttons: $('#buttons'), rings: $('#rings'), polaroid: $('#polaroid'), plane: $('#plane'), planeDots: $('#planeDots'), flash1: $('#flash1'), flashStar: $('#flashStar'), heroStars: $('#heroStars'), bubbles: $('#bubbles'),
+    man: $('#man'), manShadow: $('#manShadow'), head: $('#head'), tail1: $('#tail1'), tail2: $('#tail2'), legL: $('#legL'), legR: $('#legR'), footL: $('#footL'), footR: $('#footR'), torso: $('#torso'), armL: $('#armL'), armR: $('#armR'), handL: $('#handL'), handR: $('#handR'), collarInk: $('#collarInk'), collar: $('#collar'), tw1: $('#tw1'), tw2: $('#tw2'),
+  };
+  const exprEls = Array.from(root.querySelectorAll('#head .expr'));
+
+  // ---- 按钮 DOM ----
+  el.buttons.innerHTML = BUTTONS.map((b) => `<g class="btn" id="${b.id}">
+    <rect x="-190" y="-95" width="380" height="190" rx="32" fill="#1c1a17" opacity="0.16" transform="translate(7,9)"/>
+    <rect class="cap" x="-190" y="-95" width="380" height="190" rx="32" fill="${b.pale}" stroke="#1c1a17" stroke-width="10"/>
+    <g transform="translate(-124,0)">${ICON[b.icon]}</g>
+    <text x="58" y="25" text-anchor="middle" font-size="72" font-weight="900" fill="#1c1a17" letter-spacing="1">${b.label}</text>
+  </g>`).join('');
+  const btnEls = BUTTONS.map((b) => ({ ...b, g: root.querySelector('#' + b.id), cap: root.querySelector('#' + b.id + ' .cap'), worldY: PANEL_Y + b.y }));
+
+  // ---- 冲击圆环 ----
+  el.rings.innerHTML = BUTTONS.map((b, i) => [0, 1].map((j) => `<circle class="ring" data-i="${i}" cx="${PANEL_X}" cy="${PANEL_Y + b.y}" r="20" fill="none" stroke="${b.accent}" stroke-width="10" opacity="0"/>`).join('')).join('');
+  const ringEls = Array.from(root.querySelectorAll('#rings .ring'));
+
+  // ---- 疑虑气泡 ----
+  el.bubbles.innerHTML = BUBBLES.map((b, i) => `<g class="bubble" data-i="${i}" opacity="0">
+    <circle cx="${-b.w / 2 + 48}" cy="66" r="15" fill="#fffdf6" stroke="#1c1a17" stroke-width="8"/>
+    <circle cx="${-b.w / 2 + 26}" cy="94" r="9" fill="#fffdf6" stroke="#1c1a17" stroke-width="7"/>
+    <rect x="${-b.w / 2}" y="-48" width="${b.w}" height="96" rx="36" fill="#fffdf6" stroke="#1c1a17" stroke-width="9"/>
+    <text x="0" y="17" text-anchor="middle" font-size="52" font-weight="900" fill="#1c1a17">${b.text}</text>
+  </g>`).join('');
+  const bubbleEls = Array.from(root.querySelectorAll('.bubble'));
+
+  // ---- 闪光 / 纸飞机轨迹 / 星星 ----
+  attr(el.flashStar, 'd', burstPath(12, 62, 36, 0.14));
+  const PDOTS = 20;
+  el.planeDots.innerHTML = Array.from({ length: PDOTS }, () => `<circle r="0" fill="#ffc93c" stroke="#1c1a17" stroke-width="3.5"/>`).join('');
+  const planeDots = Array.from(el.planeDots.querySelectorAll('circle'));
+  const HERO_STARS = [];
+  for (let i = 0; i < 14; i++) {
+    const isStar = i % 2 === 0;
+    const n = document.createElementNS(SVG_NS, isStar ? 'path' : 'circle');
+    if (isStar) { n.setAttribute('d', 'M0 -17 Q3 -4 17 0 Q3 4 0 17 Q-3 4 -17 0 Q-3 -4 0 -17 Z'); n.setAttribute('stroke', INK); n.setAttribute('stroke-width', '4'); n.setAttribute('fill', ['#ffc93c', '#ff9c82', '#7fd4ff', '#a78bfa'][i % 4]); }
+    else { n.setAttribute('r', '7'); n.setAttribute('fill', ['#ffc93c', '#ff9c82', '#7fd4ff', '#79c98b'][i % 4]); }
+    n.setAttribute('opacity', '0'); el.heroStars.appendChild(n);
+    HERO_STARS.push({ node: n, isStar, ang: -Math.PI * 0.92 + (i / 13) * Math.PI * 0.84, speed: 260 + (i * 53 % 250), delay: 6.88 + (i % 4) * 0.04, spin: (i % 2 ? 1 : -1) * (180 + i * 31) });
+  }
+
+  function render({ timeSeconds }) {
+    const t = Math.max(0, Math.min(DUR, Number(timeSeconds) || 0));
+    el.tw1.setAttribute('opacity', fr(0.55 + 0.3 * Math.sin(t * 3.1)));
+    el.tw2.setAttribute('opacity', fr(0.55 + 0.3 * Math.sin(t * 3.1 + 1.8)));
+
+    /* ============ 面板 ============ */
+    const panelIn = easeOutBack(clamp((t - 0.08) / 0.42), 1.3);
+    let panelKick = 0; for (const p of T_PRESS) { const age = t - p; if (age >= 0 && age < 0.35) panelKick += Math.exp(-age * 9) * Math.sin(age * 34) * 0.022; }
+    attr(el.panel, 'transform', `translate(${PANEL_X + (1 - panelIn) * 330} ${PANEL_Y}) rotate(${fr(-1.2 + Math.sin(t * 1.4) * 0.6 + panelKick * 160)}) scale(${fr(1 + panelKick)})`);
+    el.panel.style.opacity = String(clamp((t - 0.08) / 0.12));
+
+    // 按钮逐个按下
+    btnEls.forEach((b, i) => {
+      const age = t - b.press;
+      const pressed = age >= 0;
+      const push = pressed ? Math.exp(-age * 10) * Math.cos(age * 32) : 0;
+      const dy = 10 * push;
+      const sc = 1 - 0.045 * push;
+      attr(b.g, 'transform', `translate(0 ${fr(b.y + dy)}) scale(${fr(sc)})`);
+      b.cap.setAttribute('fill', pressed ? b.accent : b.pale);
+    });
+    // 按钮按下冲击环
+    for (const r of ringEls) {
+      const i = Number(r.getAttribute('data-i')); const age = t - (T_PRESS[i] - 0.02 + (r.nextElementSibling === r ? 0 : 0));
+      // 每个按钮两个环：第二个错开
+      const isSecond = ringEls.indexOf(r) % 2 === 1;
+      const a = age - (isSecond ? 0.09 : 0);
+      if (a < 0 || a > 0.55) { r.setAttribute('opacity', '0'); continue; }
+      const u = a / 0.55;
+      r.setAttribute('r', fr(80 + easeOutCubic(u) * (isSecond ? 130 : 170)));
+      r.setAttribute('opacity', fr((1 - u) * (isSecond ? 0.5 : 0.9)));
+      r.setAttribute('stroke-width', fr(11 - u * 6));
+    }
+
+    /* ============ 顾虑气泡 ============ */
+    bubbleEls.forEach((g, i) => {
+      const b = BUBBLES[i]; const inP = easeOutBack(clamp((t - T_B[i]) / 0.34), 1.8); const outAge = t - T_POP[i];
+      if (t < T_B[i] || outAge > 0.30) { g.setAttribute('opacity', '0'); return; }
+      let sc = inP, op = 1, rot = b.rot + Math.sin(t * 3.4 + i * 1.3) * 2.3;
+      if (outAge >= 0) { const u = outAge / 0.30; sc = inP * (1 + 0.35 * u); op = 1 - smooth(u); rot += u * 16 * (i % 2 ? -1 : 1); }
+      g.setAttribute('opacity', fr(op));
+      g.setAttribute('transform', `translate(${fr(b.x + Math.sin(t * 1.9 + i) * 6)} ${fr(b.y + Math.sin(t * 2.6 + i * 0.8) * 8)}) rotate(${fr(rot)}) scale(${fr(sc)})`);
+    });
+
+    /* ============ 先拍：闪光 + 拍立得 ============ */
+    {
+      const age = t - T_PRESS[0];
+      if (age >= 0 && age < 0.34) {
+        const u = age / 0.34; const s = easeOutBack(clamp(age / 0.12), 2.2) * (1 + 0.5 * u);
+        el.flash1.setAttribute('opacity', fr(1 - smooth((u - 0.35) / 0.65)));
+        el.flash1.setAttribute('transform', `translate(${PANEL_X - 60} ${PANEL_Y + BTN_Y[0]}) rotate(${fr(age * 110)}) scale(${fr(s)})`);
+      } else el.flash1.setAttribute('opacity', '0');
+
+      if (age < 0) { el.polaroid.setAttribute('opacity', '0'); }
+      else {
+        const p = easeOutBack(clamp(age / 0.48), 1.5);
+        const px = lerp(PANEL_X - 55, 890, p), py = lerp(PANEL_Y + BTN_Y[0], 318, p) - Math.sin(clamp(age / 0.48) * Math.PI) * 70;
+        const rot = lerp(-18, 7, p) + Math.sin(t * 2.7) * 1.8;
+        attr(el.polaroid, 'opacity', fr(clamp(age / 0.08)));
+        attr(el.polaroid, 'transform', `translate(${fr(px)} ${fr(py)}) rotate(${fr(rot)}) scale(${fr(lerp(0.25, 1, p))})`);
+      }
+    }
+
+    /* ============ 先发：纸飞机 ============ */
+    {
+      const age = t - T_PRESS[1];
+      const DURATION = 1.08;
+      const visible = age >= 0 && age < DURATION + 1.3;
+      if (!visible) { el.plane.setAttribute('opacity', '0'); planeDots.forEach((d) => d.setAttribute('r', '0')); }
+      else {
+        const u = easeOutCubic(clamp(age / DURATION)); // 飞出
+        const pt = cubic(PLANE.p0, PLANE.p1, PLANE.p2, PLANE.p3, u);
+        const dv = cubicD(PLANE.p0, PLANE.p1, PLANE.p2, PLANE.p3, u);
+        const fadeOut = age > DURATION ? Math.max(0, 1 - (age - DURATION) / 0.5) : 1;
+        const scale = easeOutBack(clamp(age / 0.16), 1.7) * (0.86 + 0.34 * clamp(age / 0.4));
+        attr(el.plane, 'opacity', fr(fadeOut * clamp(age / 0.06)));
+        attr(el.plane, 'transform', `translate(${fr(pt.x)} ${fr(pt.y + Math.sin(t * 15) * 4)}) rotate(${fr(Math.atan2(dv.dy, dv.dx) * 180 / Math.PI)}) scale(${fr(scale)})`);
+        // 金色虚线轨迹，只在飞过的位置显示
+        for (let i = 0; i < PDOTS; i++) {
+          const ui = i / (PDOTS - 1);
+          if (ui > u * 0.98) { planeDots[i].setAttribute('r', '0'); continue; }
+          const tp = cubic(PLANE.p0, PLANE.p1, PLANE.p2, PLANE.p3, ui);
+          const tailFade = Math.max(0, 1 - (u - ui) * 1.5) * fadeOut;
+          planeDots[i].setAttribute('cx', fr(tp.x)); planeDots[i].setAttribute('cy', fr(tp.y + Math.sin(ui * 14) * 3));
+          planeDots[i].setAttribute('r', fr(lerp(8.5, 3.4, ui) * (0.65 + 0.35 * tailFade)));
+          planeDots[i].setAttribute('opacity', fr(clamp(tailFade * 1.2)));
+        }
+      }
+    }
+
+    /* ============ 先露脸：主角星星 ============ */
+    for (const c of HERO_STARS) {
+      const age = t - c.delay;
+      if (age < 0 || age > 1.05) { c.node.setAttribute('opacity', '0'); continue; }
+      const u = age / 1.05;
+      const x = CX + Math.cos(c.ang) * c.speed * age;
+      const y = 930 + Math.sin(c.ang) * c.speed * age * 0.72 + 280 * age * age;
+      const op = age < 0.08 ? age / 0.08 : Math.max(0, 1 - (age - 0.08) / 0.97);
+      attr(c.node, 'opacity', fr(op));
+      attr(c.node, 'transform', `translate(${fr(x)} ${fr(y)}) rotate(${fr(c.spin * age)}) scale(${fr(c.isStar ? 1 + 0.22 * Math.sin(age * 11) : 1)})`);
+    }
+
+    /* ============ 火柴人 ============ */
+    const worry = smooth((t - 0.25) / 0.3) * (1 - smooth((t - T_SHRUG) / 0.22));
+    const shrug = smooth((t - T_SHRUG) / 0.18) * (1 - smooth((t - T_READY) / 0.22));
+    const celebrateP = smooth((t - T_PRESS[2]) / 0.20);
+    const intro = t < 0.42 ? easeOutBack(clamp(t / 0.38), 1.2) : 1;
+    const introY = (1 - intro) * 210;
+    // 每次按下按钮他跟着弹一下；先露脸后连蹦两下
+    let jumpY = 0;
+    for (const tp of T_PRESS) { const age = t - tp; if (age >= 0 && age < 0.55) jumpY += Math.abs(Math.sin(age * 12)) * Math.exp(-age * 5.5) * 26; }
+    if (t >= T_PRESS[2]) { const a = t - T_PRESS[2]; jumpY += Math.abs(Math.sin(a * 11)) * Math.exp(-a * 1.2) * 20; }
+    const cy = 900 + Math.sin(t * 2.2) * 1.2;
+    attr(el.man, 'transform', `translate(0 ${fr(introY - jumpY)})`);
+    el.man.style.opacity = String(clamp(t / 0.10));
+    el.manShadow.setAttribute('rx', fr(132 - jumpY * 0.4));
+
+    const hipY = 1272, neckY = 900 + R - 3, shY = neckY + (hipY - neckY) * 0.115;
+    const legL = ik(CX, hipY, CX - 72, FLOOR - 6, 137, 137, 1);
+    const legR = ik(CX, hipY, CX + 72, FLOOR - 6, 137, 137, -1);
+    attr(el.legL, 'd', `M ${CX} ${hipY} L ${fr(legL.ex)} ${fr(legL.ey)} L ${fr(legL.hx)} ${fr(legL.hy)}`);
+    attr(el.legR, 'd', `M ${CX} ${hipY} L ${fr(legR.ex)} ${fr(legR.ey)} L ${fr(legR.hx)} ${fr(legR.hy)}`);
+    attr(el.footL, 'd', `M ${fr(legL.hx)} ${fr(legL.hy)} L ${fr(legL.hx - 32)} ${fr(legL.hy + 4)}`);
+    attr(el.footR, 'd', `M ${fr(legR.hx)} ${fr(legR.hy)} L ${fr(legR.hx + 32)} ${fr(legR.hy + 4)}`);
+    attr(el.torso, 'd', `M ${CX} ${neckY - 2} L ${CX} ${hipY}`);
+
+    const restL = { x: CX - 106, y: hipY - 38 }, restR = { x: CX + 106, y: hipY - 38 };
+    const worryL = { x: CX - 62, y: 900 + 14 }, worryR = { x: CX + 64, y: 900 + 18 };
+    const shrugL = { x: CX - 185, y: hipY - 122 }, shrugR = { x: CX + 185, y: hipY - 122 };
+    const readyL = { x: CX - 138, y: shY + 20 + Math.sin(t * 18) * 3 }, readyR = { x: CX + 138, y: shY + 20 + Math.cos(t * 18) * 3 };
+    const partyL = { x: CX - 160, y: shY - 98 + Math.sin(t * 15) * 12 }, partyR = { x: CX + 160, y: shY - 98 + Math.sin(t * 15 + Math.PI) * 12 };
+    let htl = { ...restL }, htr = { ...restR };
+    const mixTo = (cur, target, w) => ({ x: lerp(cur.x, target.x, w), y: lerp(cur.y, target.y, w) });
+    let readyW = smooth((t - T_READY) / 0.22) * (1 - celebrateP);
+    htl = mixTo(htl, readyL, readyW); htr = mixTo(htr, readyR, readyW);
+    htl = mixTo(htl, worryL, worry); htr = mixTo(htr, worryR, worry);
+    htl = mixTo(htl, shrugL, shrug); htr = mixTo(htr, shrugR, shrug);
+    htl = mixTo(htl, partyL, celebrateP); htr = mixTo(htr, partyR, celebrateP);
+    const armL = ik(CX - 3, shY, htl.x, htl.y, 142, 140, -1);
+    const armR = ik(CX + 3, shY, htr.x, htr.y, 142, 140, 1);
+    attr(el.armL, 'd', `M ${CX - 3} ${fr(shY)} L ${fr(armL.ex)} ${fr(armL.ey)} L ${fr(armL.hx)} ${fr(armL.hy)}`);
+    attr(el.armR, 'd', `M ${CX + 3} ${fr(shY)} L ${fr(armR.ex)} ${fr(armR.ey)} L ${fr(armR.hx)} ${fr(armR.hy)}`);
+    attr(el.handL, 'cx', fr(armL.hx)); attr(el.handL, 'cy', fr(armL.hy)); attr(el.handR, 'cx', fr(armR.hx)); attr(el.handR, 'cy', fr(armR.hy));
+
+    const wave = Math.sin(t * (9 + celebrateP * 5)) * (11 + celebrateP * 7);
+    attr(el.collarInk, 'd', `M ${CX - 40} ${neckY + 4} Q ${CX} ${neckY + 31} ${CX + 40} ${neckY + 4}`);
+    attr(el.collar, 'd', `M ${CX - 40} ${neckY + 4} Q ${CX} ${neckY + 31} ${CX + 40} ${neckY + 4}`);
+    attr(el.tail1, 'd', `M ${CX - 28} ${neckY + 16} C ${CX - 92} ${neckY + 2 + wave} ${CX - 142} ${neckY + 34 - wave} ${CX - 196} ${neckY + 18 + wave * 0.55} L ${CX - 162} ${neckY + 50 - wave * 0.35} C ${CX - 112} ${neckY + 54 + wave} ${CX - 72} ${neckY + 46} ${CX - 30} ${neckY + 34} Z`);
+    attr(el.tail2, 'd', `M ${CX - 30} ${neckY + 22} C ${CX - 78} ${neckY + 20 + wave * 0.8} ${CX - 112} ${neckY + 44 - wave * 0.6} ${CX - 150} ${neckY + 38 + wave * 0.45} L ${CX - 128} ${neckY + 62 - wave * 0.3} C ${CX - 92} ${neckY + 62 + wave * 0.8} ${CX - 62} ${neckY + 50} ${CX - 30} ${neckY + 39} Z`);
+
+    let expr = 'normal';
+    if (worry > 0.15) expr = 'worried';
+    else if (shrug > 0.15 || celebrateP > 0.05 || t >= T_PRESS[0]) expr = 'happy';
+    else if (t >= T_READY) expr = 'determined';
+    for (const g of exprEls) g.setAttribute('opacity', g.getAttribute('data-expr') === expr ? '1' : '0');
+    const tilt = worry * Math.sin(t * 5) * 3 + (expr === 'worried' ? 0 : 0) + celebrateP * Math.sin(t * 10) * 4 - shrug * 2;
+    attr(el.head, 'transform', `translate(${fr(CX + worry * Math.sin(t * 30) * 2)} ${fr(cy)}) rotate(${fr(tilt)})`);
+  }
+
+  render({ timeSeconds: 0 });
+  return { update() {}, render, dispose() {} };
+}
+
+/* 本地预览钩子：仅 ?__preview=1 自动挂载 */
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('__preview') === '1') {
+    const m = mount({ root: document.documentElement, props: {}, timeline: {}, viewport: { width: 1080, height: 1920 } });
+    m.render({ timeSeconds: Number(q.get('t') || 0) });
+    window.__seek = (t) => m.render({ timeSeconds: Number(t) || 0 });
+  }
+} catch (e) {}
+</script>
+</body>
+</html>

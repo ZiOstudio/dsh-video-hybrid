@@ -1,0 +1,459 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f7efd9; }
+  .stage { position: absolute; inset: 0; overflow: hidden; background: #f7efd9; }
+  svg { display: block; width: 100%; height: 100%; }
+  text { font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="scene" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dotGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <circle cx="28" cy="28" r="3.2" fill="#1c1a17" opacity="0.075"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe178" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ffe178" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1080" height="1920" fill="#f7efd9"/>
+  <rect width="1080" height="1920" fill="url(#dotGrid)"/>
+  <circle cx="900" cy="1120" r="430" fill="#ffe8a3" opacity="0.55"/>
+  <ellipse id="doorGlow" cx="900" cy="1220" rx="330" ry="400" fill="url(#halo)" opacity="0.26"/>
+  <g stroke="#1c1a17" stroke-width="6" stroke-linejoin="round" fill="#ffc93c">
+    <path id="tw1" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(126,318)"/>
+  </g>
+
+  <!-- 地面 -->
+  <ellipse cx="900" cy="1548" rx="165" ry="17" fill="#1c1a17" opacity="0.10"/>
+  <path d="M64 1540 H1016" stroke="#1c1a17" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- 写着“开始”的门（一直在，只是先被恐惧挡住） -->
+  <g id="doorWrap">
+    <path d="M780 1540 V1010 A120 120 0 0 1 1020 1010 V1540 Z" fill="#ffc93c" stroke="#1c1a17" stroke-width="14" stroke-linejoin="round"/>
+    <path d="M808 1514 V1020 A92 92 0 0 1 992 1020 V1514 Z" fill="#ffd65c" stroke="#1c1a17" stroke-width="6" opacity="0.95"/>
+    <text x="900" y="1118" text-anchor="middle" font-size="84" font-weight="900" fill="#1c1a17" letter-spacing="4">开始</text>
+    <path d="M864 1152 H936" stroke="#1c1a17" stroke-width="7" stroke-linecap="round" opacity="0.5"/>
+    <g id="knob"><circle cx="840" cy="1284" r="19" fill="#1c1a17"/><circle cx="834" cy="1278" r="5" fill="#fff3c4"/></g>
+  </g>
+
+  <!-- 恐惧怪：一大团墨色乌云 -->
+  <g id="monster" opacity="0">
+    <g fill="#27231f">
+      <ellipse cx="0" cy="80" rx="275" ry="230"/>
+      <ellipse cx="0" cy="165" rx="225" ry="205"/>
+      <circle cx="-190" cy="110" r="118"/>
+      <circle cx="195" cy="108" r="122"/>
+      <circle cx="-145" cy="-80" r="125"/>
+      <circle cx="0" cy="-145" r="150"/>
+      <circle cx="145" cy="-75" r="130"/>
+      <circle cx="235" cy="20" r="102"/>
+      <circle cx="-240" cy="15" r="100"/>
+    </g>
+    <!-- 眉毛（凶）/ 受惊眉毛 -->
+    <g id="brows" fill="none" stroke="#ffc93c" stroke-width="17" stroke-linecap="round">
+      <path d="M-158 -152 L-38 -112 M158 -146 L42 -108"/>
+    </g>
+    <g id="shockBrows" fill="none" stroke="#ffc93c" stroke-width="15" stroke-linecap="round" opacity="0">
+      <path d="M-160 -135 Q-105 -185 -40 -145 M40 -145 Q105 -185 160 -135"/>
+    </g>
+    <!-- 眼睛 -->
+    <ellipse id="eyeL" cx="-92" cy="-62" rx="57" ry="64" fill="#fffdf6" stroke="#1c1a17" stroke-width="9"/>
+    <ellipse id="eyeR" cx="92" cy="-58" rx="60" ry="66" fill="#fffdf6" stroke="#1c1a17" stroke-width="9"/>
+    <circle id="pupilL" cx="-78" cy="-48" r="23" fill="#1c1a17"/>
+    <circle id="pupilR" cx="78" cy="-44" r="23" fill="#1c1a17"/>
+    <circle cx="-86" cy="-57" r="6" fill="#fffdf6" opacity="0.9"/>
+    <circle cx="70" cy="-53" r="6" fill="#fffdf6" opacity="0.9"/>
+    <!-- 大嘴獠牙 -->
+    <g id="monsterMouth">
+      <path d="M-138 84 Q0 130 138 84 Q112 225 0 235 Q-112 225 -138 84 Z" fill="#fffdf6" stroke="#1c1a17" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M-96 118 L-80 164 L-58 126 M-32 136 L-18 180 L0 139 M36 136 L52 180 L66 134 M94 118 L110 162 L124 110" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="shockMouth" opacity="0">
+      <ellipse cx="0" cy="150" rx="48" ry="58" fill="#fffdf6" stroke="#1c1a17" stroke-width="10"/>
+    </g>
+    <!-- 贴在身上的名牌 -->
+    <g transform="translate(206,-228) rotate(9)">
+      <rect x="-86" y="-39" width="172" height="78" rx="16" fill="#1c1a17" opacity="0.18" transform="translate(6,7)"/>
+      <rect x="-86" y="-39" width="172" height="78" rx="16" fill="#fffdf6" stroke="#1c1a17" stroke-width="8"/>
+      <text x="0" y="19" text-anchor="middle" font-size="52" font-weight="900" fill="#1c1a17">恐惧</text>
+    </g>
+  </g>
+
+  <!-- 打散恐惧后的烟团 / 星星 -->
+  <g id="poof"></g>
+
+  <!-- 火柴人 -->
+  <circle id="heroGlow" cx="230" cy="1060" r="300" fill="url(#halo)" opacity="0"/>
+  <g id="man">
+    <ellipse id="manShadow" cx="230" cy="1547" rx="145" ry="16" fill="#1c1a17" opacity="0.12"/>
+    <path id="tail2" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="tail1" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="legL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="legR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="footL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="footR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="torso" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="armL" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="armR" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="handL" r="11" fill="#1c1a17"/>
+    <circle id="handR" r="11" fill="#1c1a17"/>
+    <path id="collarInk" fill="none" stroke="#1c1a17" stroke-width="38" stroke-linecap="round"/>
+    <path id="collar" fill="none" stroke="#ffc93c" stroke-width="24" stroke-linecap="round"/>
+    <g id="head">
+      <circle r="64" fill="#fffdf6" stroke="#1c1a17" stroke-width="12"/>
+      <g class="expr" data-expr="normal">
+        <path d="M-35 -28 H-14 M14 -28 H35" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="-22" cy="-4" r="7.5" fill="#1c1a17"/><circle cx="22" cy="-4" r="7.5" fill="#1c1a17"/>
+        <path d="M-18 22 Q0 36 18 22" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="worried" opacity="0">
+        <path d="M-36 -22 L-14 -34 M14 -34 L36 -22" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="-24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="-15" cy="-1" r="4.6" fill="#1c1a17"/><circle cx="15" cy="-1" r="4.6" fill="#1c1a17"/>
+        <path d="M-22 29 Q-11 21 0 29 T22 29" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="breath" opacity="0">
+        <path d="M-35 -28 Q-23 -20 -12 -28 M12 -28 Q23 -20 35 -28" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-32 -2 Q-21 -13 -10 -2 M10 -2 Q21 -13 32 -2" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <path d="M-12 24 Q0 31 12 24" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="determined" opacity="0">
+        <path d="M-39 -27 L-13 -17 M39 -27 L13 -17" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="-23" cy="-3" r="8" fill="#1c1a17"/><circle cx="23" cy="-3" r="8" fill="#1c1a17"/>
+        <circle cx="-20" cy="-6" r="2.4" fill="#fffdf6"/><circle cx="26" cy="-6" r="2.4" fill="#fffdf6"/>
+        <path d="M-19 25 Q0 29 19 23" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="happy" opacity="0">
+        <path d="M-36 -28 Q-22 -39 -10 -28 M10 -28 Q22 -39 36 -28" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-34 0 Q-22 -15 -10 0 M10 0 Q22 -15 34 0" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <path d="M-24 20 Q0 48 24 20" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="-43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/><circle cx="43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- 冲锋速度线 -->
+  <g id="speedLines" stroke-linecap="round"></g>
+  <g id="dashDust"></g>
+  <g id="sweats"></g>
+
+  <!-- 行动冲击波 -->
+  <g id="impact" opacity="0">
+    <g id="impactRays" stroke="#ffb800" stroke-width="12" stroke-linecap="round"></g>
+    <path id="impactBurst" fill="#ffc93c" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round"/>
+    <text id="impactText" x="0" y="28" text-anchor="middle" font-size="88" font-weight="900" fill="#1c1a17" letter-spacing="2">行动</text>
+  </g>
+</svg>
+</div>
+
+<script type="module">
+/* =====================================================================
+   火柴人概念动画 · 用行动打败恐惧
+   1080×1920 · 8.0s；纯 SVG/CSS/JS 确定性时间函数
+   ===================================================================== */
+const DUR = 8.0, FLOOR = 1540, R = 64, INK = '#1c1a17';
+const T_MON = 0.48, T_FEAR = 1.0, T_BREATHE = 3.15, T_OPEN = 3.72, T_CHARGE = 4.28, T_IMPACT = 4.94, T_RETRACT = 5.30, T_CELEB = 6.10;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const easeOutCubic = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const easeInCubic = (x) => { x = clamp(x); return x * x * x; };
+const easeInOutCubic = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = (x, c1 = 1.70158) => { x = clamp(x); const c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const fr = (n) => Math.round(n * 100) / 100;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function ik(sx, sy, hx, hy, l1, l2, dir) {
+  let dx = hx - sx, dy = hy - sy;
+  let d = Math.hypot(dx, dy);
+  const dmax = l1 + l2 - 0.5, dmin = Math.abs(l1 - l2) + 0.5;
+  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; }
+  if (d < dmin) d = dmin;
+  const base = Math.atan2(dy, dx);
+  const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const ang = Math.acos(cosA);
+  const theta = base + dir * ang;
+  return { ex: sx + l1 * Math.cos(theta), ey: sy + l1 * Math.sin(theta), hx: sx + d * Math.cos(base), hy: sy + d * Math.sin(base) };
+}
+function burstPath(n, R1, R2, jitter = 0.12) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / n;
+    const base = i % 2 === 0 ? R1 : R2;
+    const r = base * (1 + Math.sin(i * 7.31 + 0.4) * jitter * (i % 2 === 0 ? 1 : 0.5));
+    pts.push((Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1));
+  }
+  return 'M ' + pts.join(' L ') + ' Z';
+}
+
+export default function mount({ root }) {
+  const $ = (s) => root.querySelector(s);
+  const attr = (n, a, v) => n.setAttribute(a, String(v));
+  const el = {
+    doorWrap: $('#doorWrap'), doorGlow: $('#doorGlow'), knob: $('#knob'), tw1: $('#tw1'),
+    monster: $('#monster'), brows: $('#brows'), shockBrows: $('#shockBrows'), pupilL: $('#pupilL'), pupilR: $('#pupilR'), monsterMouth: $('#monsterMouth'), shockMouth: $('#shockMouth'), eyeL: $('#eyeL'), eyeR: $('#eyeR'),
+    poof: $('#poof'), heroGlow: $('#heroGlow'), man: $('#man'), manShadow: $('#manShadow'), head: $('#head'),
+    tail1: $('#tail1'), tail2: $('#tail2'), legL: $('#legL'), legR: $('#legR'), footL: $('#footL'), footR: $('#footR'), torso: $('#torso'), armL: $('#armL'), armR: $('#armR'), handL: $('#handL'), handR: $('#handR'), collarInk: $('#collarInk'), collar: $('#collar'),
+    speedLines: $('#speedLines'), dashDust: $('#dashDust'), sweats: $('#sweats'), impact: $('#impact'), impactRays: $('#impactRays'), impactBurst: $('#impactBurst'), impactText: $('#impactText'),
+  };
+  const exprEls = Array.from(root.querySelectorAll('#head .expr'));
+
+  // ---- 生成粒子：速度线 / 脚底尘土 / 汗滴 / 烟团 ----
+  const speedEls = [];
+  for (let i = 0; i < 6; i++) {
+    const l = document.createElementNS(SVG_NS, 'line');
+    l.setAttribute('stroke', i % 3 === 1 ? '#ff8a65' : i % 3 === 2 ? '#ffc93c' : INK);
+    l.setAttribute('stroke-width', i % 2 === 0 ? 9 : 7); l.setAttribute('opacity', '0');
+    el.speedLines.appendChild(l); speedEls.push(l);
+  }
+  const DUST = [
+    { dx: -95, dy: -42, r: 24, col: '#f2e6cc', delay: 0 }, { dx: -140, dy: -70, r: 18, col: '#fffdf6', delay: 0.04 }, { dx: -70, dy: -85, r: 16, col: '#f2e6cc', delay: 0.08 },
+    { dx: -185, dy: -30, r: 20, col: '#fffdf6', delay: 0.06 }, { dx: -160, dy: -100, r: 12, col: '#ffc93c', delay: 0.1 },
+  ];
+  const dustEls = DUST.map((d) => { const c = document.createElementNS(SVG_NS, 'circle'); c.setAttribute('fill', d.col); c.setAttribute('opacity', '0'); el.dashDust.appendChild(c); return c; });
+  const SWEAT_PATH = 'M0 -11 C6 -3 9 1 9 6 A9 9 0 1 1 -9 6 C-9 1 -6 -3 0 -11 Z';
+  const sweatEls = [];
+  for (let i = 0; i < 4; i++) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', SWEAT_PATH); p.setAttribute('fill', '#6ec6ff'); p.setAttribute('stroke', INK); p.setAttribute('stroke-width', '4'); p.setAttribute('opacity', '0'); el.sweats.appendChild(p); sweatEls.push(p); }
+
+  // 烟团 + 星星
+  const POOFS = [];
+  for (let i = 0; i < 16; i++) {
+    const isStar = i % 3 === 2;
+    let n;
+    if (isStar) { n = document.createElementNS(SVG_NS, 'path'); n.setAttribute('d', 'M0 -22 Q4 -4 22 0 Q4 4 0 22 Q-4 4 -22 0 Q-4 -4 0 -22 Z'); n.setAttribute('fill', i % 2 ? '#ffc93c' : '#ff8a65'); n.setAttribute('stroke', INK); n.setAttribute('stroke-width', '5'); n.setAttribute('stroke-linejoin', 'round'); }
+    else { n = document.createElementNS(SVG_NS, 'circle'); const cols = ['#3a3530', '#5e564e', '#8b8175', '#fffdf6']; n.setAttribute('fill', cols[i % 4]); if (i % 4 === 3) n.setAttribute('stroke', INK); n.setAttribute('stroke-width', '4'); }
+    n.setAttribute('opacity', '0'); el.poof.appendChild(n);
+    const ang = -Math.PI * 0.95 + (i / 15) * Math.PI * 0.95 + ((i * 13) % 5 - 2) * 0.06;
+    POOFS.push({ node: n, isStar, ang, dist: isStar ? 250 + (i * 41 % 180) : 130 + (i * 67 % 220), r: isStar ? 0 : 22 + (i * 17 % 36), delay: isStar ? 0.03 + (i % 5) * 0.04 : (i % 4) * 0.035, spin: (i % 2 ? 1 : -1) * (160 + i * 23) });
+  }
+
+  // 冲击波形状
+  attr(el.impactBurst, 'd', burstPath(14, 178, 112, 0.08));
+  const rayEls = [];
+  for (let i = 0; i < 10; i++) { const l = document.createElementNS(SVG_NS, 'line'); const a = i * Math.PI / 5 + 0.15; const r1 = 206, r2 = i % 2 === 0 ? 265 : 238; l.setAttribute('x1', fr(Math.cos(a) * r1)); l.setAttribute('y1', fr(Math.sin(a) * r1)); l.setAttribute('x2', fr(Math.cos(a) * r2)); l.setAttribute('y2', fr(Math.sin(a) * r2)); el.impactRays.appendChild(l); rayEls.push(l); }
+
+  function render({ timeSeconds }) {
+    const t = Math.max(0, Math.min(DUR, Number(timeSeconds) || 0));
+    const chargeU = clamp((t - T_CHARGE) / (T_IMPACT - T_CHARGE));
+
+    /* ================= 背景光 / 门 ================= */
+    const victory = smooth((t - (T_IMPACT + 0.25)) / 0.9);
+    el.doorGlow.setAttribute('opacity', fr(0.24 + victory * 0.42 + 0.05 * Math.sin(t * 3.2)));
+    const doorHop = t >= T_IMPACT + 0.52 && t < T_IMPACT + 1.05 ? Math.sin(((t - (T_IMPACT + 0.52)) / 0.5) * Math.PI) * 12 : 0;
+    attr(el.doorWrap, 'transform', `translate(0 ${fr(-doorHop)})`);
+    const knobL = victory * Math.sin((t - T_IMPACT) * 8) * 9;
+    attr(el.knob, 'transform', `rotate(${fr(knobL)} 840 1284)`);
+    el.tw1.setAttribute('opacity', fr(0.55 + 0.32 * Math.sin(t * 3.1) + victory * 0.12));
+
+    /* ================= 恐惧怪 ================= */
+    let impactPoint = { x: 620, y: 990 };
+    if (t < T_MON) { el.monster.setAttribute('opacity', '0'); }
+    else if (t < T_IMPACT) {
+      const grow = easeOutBack(clamp((t - T_MON) / 0.95), 1.45);
+      const loom = smooth((t - 1.45) / 1.65);          // 你越退缩，它越膨胀
+      const charging = smooth((t - T_CHARGE) / 0.28);
+      const breathe = 1 + 0.022 * Math.sin(t * 5.4);
+      let s = lerp(0.16, 1.0, grow) * (1 + 0.14 * loom) * (1 - 0.08 * charging) * breathe;
+      // 被勇气逼退一点点
+      const mx = 720 - 34 * loom + 22 * charging + Math.sin(t * 43) * 2.4 * charging;
+      const my = 1122 + (1 - clamp((t - T_MON) / 0.95)) * 70 - 16 * loom + Math.sin(t * 3.8) * 5;
+      const mr = Math.sin(t * 2.3) * 2.4 * (1 - charging) - 4 * grow * (1 - grow) + Math.sin(t * 37) * 1.6 * charging;
+      attr(el.monster, 'opacity', fr(clamp((t - T_MON) / 0.14)));
+      attr(el.monster, 'transform', `translate(${fr(mx)} ${fr(my)}) rotate(${fr(mr)}) scale(${fr(s)})`);
+      // 瞳孔跟着小人
+      attr(el.pupilL, 'cx', fr(-80 - 12 * charging)); attr(el.pupilL, 'cy', fr(-52 + 4 * loom));
+      attr(el.pupilR, 'cx', fr(80 - 12 * charging)); attr(el.pupilR, 'cy', fr(-48 + 4 * loom));
+      const shock = charging;
+      el.brows.setAttribute('opacity', fr(1 - shock)); el.shockBrows.setAttribute('opacity', fr(shock));
+      el.monsterMouth.setAttribute('opacity', fr(1 - shock)); el.shockMouth.setAttribute('opacity', fr(shock));
+      el.pupilL.setAttribute('r', fr(23 - 13 * shock)); el.pupilR.setAttribute('r', fr(23 - 13 * shock));
+    } else {
+      const age = t - T_IMPACT;
+      const deflate = easeInCubic(clamp(age / 0.64));
+      const squash = Math.exp(-age * 15) * Math.sin(age * 58);
+      let s = 1.07 * (1 + 0.19 * squash) * (1 - deflate);
+      const mx = 712 + Math.sin(age * 56) * 34 * Math.exp(-age * 5.5) * (1 - deflate * 0.4) + 30 * deflate;
+      const my = 1112 - 26 * Math.exp(-age * 8) * Math.sin(age * 22) - 20 * deflate;
+      const mr = Math.sin(age * 50) * 8 * Math.exp(-age * 5) + 35 * deflate;
+      const op = 1 - clamp((age - 0.50) / 0.16);
+      attr(el.monster, 'opacity', fr(Math.max(0, op)));
+      attr(el.monster, 'transform', `translate(${fr(mx)} ${fr(my)}) rotate(${fr(mr)}) scale(${fr(Math.max(0.0001, s))})`);
+      el.brows.setAttribute('opacity', '0'); el.shockBrows.setAttribute('opacity', '1'); el.monsterMouth.setAttribute('opacity', '0'); el.shockMouth.setAttribute('opacity', '1');
+      attr(el.pupilL, 'cx', -78); attr(el.pupilL, 'cy', -48); attr(el.pupilR, 'cx', 78); attr(el.pupilR, 'cy', -44);
+      el.pupilL.setAttribute('r', '9'); el.pupilR.setAttribute('r', '9');
+    }
+    // 烟团/星星
+    for (const p of POOFS) {
+      const age = t - (T_IMPACT + 0.06 + p.delay);
+      if (age < 0 || age > 1.08) { p.node.setAttribute('opacity', '0'); continue; }
+      const u = age / 1.08;
+      const e = easeOutCubic(u);
+      const x = 712 + Math.cos(p.ang) * p.dist * e;
+      const y = 1090 + Math.sin(p.ang) * p.dist * e - 80 * u + (p.isStar ? 520 * u * u : 190 * u * u);
+      const op = u < 0.08 ? u / 0.08 : Math.max(0, 1 - (u - 0.08) / 0.92);
+      attr(p.node, 'opacity', fr(op));
+      if (p.isStar) attr(p.node, 'transform', `translate(${fr(x)} ${fr(y)}) rotate(${fr(p.spin * age)}) scale(${fr(1.15 - 0.4 * u)})`);
+      else { attr(p.node, 'cx', fr(x)); attr(p.node, 'cy', fr(y)); attr(p.node, 'r', fr(p.r * (0.55 + 0.8 * e) * (1 - 0.35 * u))); }
+    }
+
+    /* ================= 火柴人 ================= */
+    const cower = t < T_BREATHE ? smooth((t - 0.92) / 0.5) : 1 - smooth((t - T_BREATHE) / 0.62);
+    let cx;
+    if (t < 0.82) cx = 232;
+    else if (t < 1.3) cx = lerp(232, 198, easeOutCubic((t - 0.82) / 0.48));
+    else if (t < T_CHARGE) cx = 198;
+    else if (t < T_IMPACT) cx = lerp(198, 352, easeInOutCubic(clamp((t - T_CHARGE) / (T_IMPACT - T_CHARGE))) + 0.06 * Math.sin(chargeU * Math.PI));
+    else cx = 352;
+    const jump = t >= T_CHARGE && t < T_IMPACT + 0.06 ? Math.sin(Math.PI * clamp((t - T_CHARGE) / (T_IMPACT + 0.06 - T_CHARGE))) * 52 : 0;
+    const landBounce = t >= T_IMPACT ? Math.exp(-(t - T_IMPACT) * 10) * Math.sin((t - T_IMPACT) * 28) * 5 : 0;
+    const tremb = cower * (1 - smooth((t - T_BREATHE) / 0.35)) * Math.sin(t * 46) * 2.6;
+    const cy = 900 + cower * 42 + tremb + jump * -0.35 + landBounce;
+    const hipY = 1272 + cower * 22 + trembleFix(t, cower);
+    const neckY = cy + R - 3;
+    const torsoLen = hipY - neckY;
+    const shY = neckY + Math.max(8, torsoLen * 0.112);
+    const spread = 72 + cower * 8;
+    const legL = ik(cx, hipY, cx - spread, FLOOR - 6, 137, 137, 1);
+    const legR = ik(cx, hipY, cx + spread, FLOOR - 6, 137, 137, -1);
+    attr(el.man, 'transform', '');
+    el.manShadow.setAttribute('cx', fr(cx)); el.manShadow.setAttribute('opacity', fr(0.12 - jump * 0.0008));
+    attr(el.legL, 'd', `M ${fr(cx)} ${fr(hipY)} L ${fr(legL.ex)} ${fr(legL.ey)} L ${fr(legL.hx)} ${fr(legL.hy)}`);
+    attr(el.legR, 'd', `M ${fr(cx)} ${fr(hipY)} L ${fr(legR.ex)} ${fr(legR.ey)} L ${fr(legR.hx)} ${fr(legR.hy)}`);
+    attr(el.footL, 'd', `M ${fr(legL.hx)} ${fr(legL.hy)} L ${fr(legL.hx - 32)} ${fr(legL.hy + 4)}`);
+    attr(el.footR, 'd', `M ${fr(legR.hx)} ${fr(legR.hy)} L ${fr(legR.hx + 32)} ${fr(legR.hy + 4)}`);
+    attr(el.torso, 'd', `M ${fr(cx)} ${fr(neckY - 2)} L ${fr(cx)} ${fr(hipY)}`);
+
+    // ----- 手臂姿态 -----
+    const restL = { x: cx - 106, y: hipY - 38 }, restR = { x: cx + 106, y: hipY - 38 };
+    let htl = { ...restL }, htr = { ...restR };
+    if (t > 0.90 && t < T_BREATHE + 0.2) {
+      // 吓得缩成一团，双手挡在脸前
+      const shieldL = { x: cx - 58, y: cy + 18 + trembleFix(t, cower) }, shieldR = { x: cx + 64, y: cy + 22 + trembleFix(t, cower) };
+      const p = smooth((t - 0.90) / 0.35) * (1 - smooth((t - (T_BREATHE + 0.02)) / 0.30));
+      htl = { x: lerp(htl.x, shieldL.x, p), y: lerp(htl.y, shieldL.y, p) }; htr = { x: lerp(htr.x, shieldR.x, p), y: lerp(htr.y, shieldR.y, p) };
+    }
+    if (t >= T_BREATHE && t < T_CHARGE) {
+      // 深吸一口气，握紧拳头，斗志起来了
+      const p = smooth((t - T_BREATHE) / 0.45);
+      const fistL = { x: cx - 132, y: shY + 18 }, fistR = { x: cx + 132, y: shY + 18 };
+      htl = { x: lerp(restL.x, fistL.x, p), y: lerp(restL.y, fistL.y, p) }; htr = { x: lerp(restR.x, fistR.x, p), y: lerp(restR.y, fistR.y, p) };
+    }
+    if (t >= T_CHARGE && t < T_RETRACT) {
+      // 冲上去，右拳挥出
+      const wind = clamp(chargeU / 0.75);
+      htr = { x: cx + lerp(205, 270, easeOutCubic(wind)), y: shY - lerp(-40, 14, easeOutCubic(wind)) };
+      htl = { x: cx - 155, y: shY + 38 };
+      impactPoint = { x: cx + 270, y: shY - 14 };
+    } else if (t >= T_RETRACT && t < T_CELEB) {
+      const p = smooth((t - T_RETRACT) / 0.34);
+      htr = { x: lerp(cx + 270, restR.x, p), y: lerp(shY - 14, restR.y, p) };
+      htl = { x: lerp(cx - 155, restL.x, p), y: lerp(shY + 38, restL.y, p) };
+    } else if (t >= T_CELEB) {
+      const p = easeOutBack(clamp((t - T_CELEB) / 0.30), 1.5);
+      const pumpY = shY - 102 + Math.sin((t - T_CELEB) * 9) * 10;
+      htr = { x: lerp(restR.x, cx + 160, p), y: lerp(restR.y, pumpY, p) };
+      htl = { ...restL };
+    }
+    const armL = ik(cx - 3, shY, htl.x, htl.y, 142, 140, -1);
+    const armR = ik(cx + 3, shY, htr.x, htr.y, 142, 140, 1);
+    attr(el.armL, 'd', `M ${fr(cx - 3)} ${fr(shY)} L ${fr(armL.ex)} ${fr(armL.ey)} L ${fr(armL.hx)} ${fr(armL.hy)}`);
+    attr(el.armR, 'd', `M ${fr(cx + 3)} ${fr(shY)} L ${fr(armR.ex)} ${fr(armR.ey)} L ${fr(armR.hx)} ${fr(armR.hy)}`);
+    attr(el.handL, 'cx', fr(armL.hx)); attr(el.handL, 'cy', fr(armL.hy)); attr(el.handR, 'cx', fr(armR.hx)); attr(el.handR, 'cy', fr(armR.hy));
+
+    // 围巾
+    const brave = smooth((t - T_BREATHE) / 0.5) * (1 - smooth((t - (T_IMPACT + 0.3)) / 0.4));
+    const wave = Math.sin(t * (8.5 + brave * 3 + chargeU * 4)) * (11 + brave * 8 + 8 * Math.sin(chargeU * Math.PI));
+    attr(el.collarInk, 'd', `M ${fr(cx - 40)} ${fr(neckY + 4)} Q ${fr(cx)} ${fr(neckY + 31)} ${fr(cx + 40)} ${fr(neckY + 4)}`);
+    attr(el.collar, 'd', `M ${fr(cx - 40)} ${fr(neckY + 4)} Q ${fr(cx)} ${fr(neckY + 31)} ${fr(cx + 40)} ${fr(neckY + 4)}`);
+    attr(el.tail1, 'd', `M ${fr(cx - 28)} ${fr(neckY + 16)} C ${fr(cx - 92)} ${fr(neckY + 2 + wave)} ${fr(cx - 142)} ${fr(neckY + 34 - wave)} ${fr(cx - 196)} ${fr(neckY + 18 + wave * 0.55)} L ${fr(cx - 162)} ${fr(neckY + 50 - wave * 0.35)} C ${fr(cx - 112)} ${fr(neckY + 54 + wave)} ${fr(cx - 72)} ${fr(neckY + 46)} ${fr(cx - 30)} ${fr(neckY + 34)} Z`);
+    attr(el.tail2, 'd', `M ${fr(cx - 30)} ${fr(neckY + 22)} C ${fr(cx - 78)} ${fr(neckY + 20 + wave * 0.8)} ${fr(cx - 112)} ${fr(neckY + 44 - wave * 0.6)} ${fr(cx - 150)} ${fr(neckY + 38 + wave * 0.45)} L ${fr(cx - 128)} ${fr(neckY + 62 - wave * 0.3)} C ${fr(cx - 92)} ${fr(neckY + 62 + wave * 0.8)} ${fr(cx - 62)} ${fr(neckY + 50)} ${fr(cx - 30)} ${fr(neckY + 39)} Z`);
+
+    // 勇气光环
+    const glow = t < T_BREATHE ? 0 : (t < T_CHARGE ? smooth((t - T_BREATHE) / 0.55) * 0.75 : lerp(0.75, 0.15, clamp((t - T_IMPACT) / 0.6)));
+    el.heroGlow.setAttribute('cx', fr(cx)); el.heroGlow.setAttribute('cy', fr(cy + 90)); el.heroGlow.setAttribute('r', fr(270 + 18 * Math.sin(t * 6)));
+    el.heroGlow.setAttribute('opacity', fr(glow));
+
+    // 表情
+    let expr = 'normal';
+    if (t < 0.9) expr = 'normal';
+    else if (t < T_BREATHE) expr = 'worried';
+    else if (t < T_OPEN) expr = 'breath';
+    else if (t < T_IMPACT + 0.22) expr = 'determined';
+    else expr = 'happy';
+    for (const g of exprEls) g.setAttribute('opacity', g.getAttribute('data-expr') === expr ? '1' : '0');
+    const tilt = t < T_BREATHE ? -4 * cower : t < T_IMPACT ? lerp(-2, 7, chargeU) : 3 * Math.sin((t - T_IMPACT) * 3) * Math.exp(-(t - T_IMPACT) * 1.2);
+    attr(el.head, 'transform', `translate(${fr(cx + trembleFix(t, cower) * 0.6)} ${fr(cy)}) rotate(${fr(tilt)})`);
+
+    // ----- 汗滴（害怕阶段）-----
+    const sweatOn = t >= 1.08 && t < T_BREATHE + 0.15;
+    for (let i = 0; i < sweatEls.length; i++) {
+      const node = sweatEls[i];
+      if (!sweatOn) { node.setAttribute('opacity', '0'); continue; }
+      const period = 0.72, phase = i * 0.19, age = ((t - 1.08 - phase) % period + period) % period, u = age / period;
+      const dirs = [{ x: -96, y: -84 }, { x: 105, y: -72 }, { x: -118, y: -12 }, { x: 120, y: 8 }][i];
+      const x = cx + dirs.x * (0.42 + u * 1.0) + Math.sin(t * 16 + i) * 3;
+      const y = cy + dirs.y * (0.42 + u * 0.85) + 165 * u * u;
+      const op = (u < 0.1 ? u / 0.1 : Math.max(0, 1 - (u - 0.1) / 0.9)) * clamp((T_BREATHE + 0.15 - t) / 0.25);
+      node.setAttribute('opacity', fr(op)); node.setAttribute('transform', `translate(${fr(x)} ${fr(y)}) rotate(${i % 2 ? 18 : -18}) scale(${fr(0.72 + 0.24 * Math.sin(u * Math.PI))})`);
+    }
+
+    // ----- 冲锋速度线 & 脚底尘土 -----
+    const speedVis = t >= T_CHARGE && t < T_IMPACT + 0.05 ? Math.sin(Math.PI * chargeU) : 0;
+    speedEls.forEach((l, i) => {
+      const y = 880 + i * 82 + Math.sin(t * 20 + i) * 9;
+      const len = (90 + (i * 37 % 75)) * (0.8 + 0.3 * Math.sin(t * 35 + i));
+      const x2 = cx - 150 - i * 13, x1 = x2 - len - speedVis * 55;
+      l.setAttribute('x1', fr(x1)); l.setAttribute('y1', fr(y)); l.setAttribute('x2', fr(x2)); l.setAttribute('y2', fr(y));
+      l.setAttribute('opacity', fr(speedVis * (0.75 + 0.25 * Math.sin(t * 30 + i * 1.7))));
+    });
+    DUST.forEach((d, i) => {
+      const c = dustEls[i]; const age = t - (T_CHARGE + d.delay + 0.06);
+      if (age < 0 || age > 0.55) { c.setAttribute('opacity', '0'); return; }
+      const u = age / 0.55, e = easeOutCubic(u);
+      c.setAttribute('cx', fr(218 + d.dx * e)); c.setAttribute('cy', fr(1518 + d.dy * e)); c.setAttribute('r', fr(d.r * (0.5 + 1.1 * e)));
+      c.setAttribute('opacity', fr((1 - u) * 0.88));
+    });
+
+    // ----- 行动冲击波 -----
+    const ia = t - T_IMPACT;
+    if (ia >= 0 && ia < 0.78) {
+      const p = easeOutBack(clamp(ia / 0.15), 2.4);
+      const fade = 1 - smooth((ia - 0.36) / 0.32);
+      const grow = 1 + 0.18 * clamp((ia - 0.15) / 0.5);
+      const s = p * grow;
+      attr(el.impact, 'opacity', fr(fade));
+      attr(el.impact, 'transform', `translate(${fr(impactPoint.x)} ${fr(impactPoint.y)}) rotate(${fr(-8 + Math.sin(ia * 40) * 5)}) scale(${fr(s)})`);
+      el.impactRays.setAttribute('transform', `rotate(${fr(ia * 90)})`);
+    } else el.impact.setAttribute('opacity', '0');
+  }
+
+  // 害怕时下半身的小颤动（保持确定性）
+  function trembleFix(t, cower) {
+    if (cower <= 0.001 || t >= T_BREATHE) return 0;
+    return Math.sin(t * 38) * 2.2 * cower * (1 - smooth((t - T_BREATHE) / 0.35));
+  }
+
+  render({ timeSeconds: 0 });
+  return { update() {}, render, dispose() {} };
+}
+
+/* 本地预览钩子：仅 ?__preview=1 自动挂载 */
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('__preview') === '1') {
+    const m = mount({ root: document.documentElement, props: {}, timeline: {}, viewport: { width: 1080, height: 1920 } });
+    m.render({ timeSeconds: Number(q.get('t') || 0) });
+    window.__seek = (t) => m.render({ timeSeconds: Number(t) || 0 });
+  }
+} catch (e) {}
+</script>
+</body>
+</html>

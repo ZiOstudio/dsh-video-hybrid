@@ -1,5 +1,13 @@
 # 测试记录与维护者回归
 
+## v1.11.0 默认讲解动画 + 可单独分享的技能包（2026-12-22）
+
+43. **新增独立技能 `chatcut-explainer-anim`**：`skills/chatcut-explainer-anim/` 自带 `SKILL.md`（选概念、原生 MG 契约、风格/运动、抽帧自检、限制）、`README.md`、MIT `LICENSE`、`references/ATTRIBUTION.md`、3 个纯 Node 脚本（`anim-insert.mjs` + `chatcut-mcp.mjs` + `chatcut-paginate.mjs`）与 4 份已验收原创 SVG 母版 HTML（条件堆叠/试错台阶/恐惧乌云/三启动按钮）。不依赖 video-hybrid 主流程、iart 渲染器或 Playwright 即可插入现有 ChatCut 项目；独立使用只需在 `animations.json` 填 `chatcut` 元信息，有 `chatcut-build.json` 时自动读取。  
+44. **video-hybrid 接入**：新增 `tools/video/anim-insert.mjs`（与技能内脚本哈希一致）：`apply` 推不透明 MG 到 V2「讲解动画」轨、按帧落位、隐藏重叠字幕、写 `animations-state.json`；`check --render` 回读区间/字幕/原生抽帧；首版不自动覆盖已有 state。`hybrid.mjs verify` 检测到 `animations-state.json` 时追加核对项目/时间线、回执齐全、区间不重叠不越界、积分不变；无动画旧片零影响。SKILL/模板/新手流程/README/docs/安装器改为 **默认每片做 5b**（用户明确说不要才跳过），仍 8 步、只停第 4/6 步；安装器在通用/Claude/WorkBuddy 三个 skills 根同时装独立技能并替换版本占位符。  
+45. **离线回归**：`node tests/test-anim-kit.mjs` → **37 passed, 0 failed**：成员/版本文档/哈希同源/占位符/敏感私有路径扫描/三个脚本 `node --check`/独立模式无 build 的 `--dry-run` 帧位换算（163.23s→[4892,5132)）/dry-run 不写 state/离线 state check/越界计划被拒。`node --check tools/video/hybrid.mjs` 通过。  
+46. **真实 ChatCut 全片实测（live）**：ChatCut Desktop 0.12.27 / MCP 0.2.0 Free，外部 Agent 本地 MCP。全片 342.976s / 10279帧 @29.97fps，四段 8s 概念动画插入，原口播继续；ChatCut 预览 24/24 帧、导出后 32 帧抽检；本地导出 150s、1080×1906 H.264+AAC、523,920,475B；积分全程 3→3 spending0。正式项目（非仅临时项目）实跑 `anim-insert.mjs apply` 成功：V2 轨+4 动画项+隐藏13条重叠字幕；`check --render` 修正回读 safe-ID（去连字符前10位）后 `ok=true`：可见字幕126、零重叠、原生抽帧20/20、积分3→3。**验证版未归档；公共包未含真实用户素材/私有路径/字幕。**  
+47. **独立安装/分享包构建**：`scripts/build-anim-skill.ps1` 生成 `dist/chatcut-explainer-anim-v1.11.0.zip`（11 文件、64,461B、SHA256 `469d9958b8bf86b90a2f3c29923a3fd1af5e7fc0ada565d25e1b92b22c377290`），解压后顶层 `chatcut-explainer-anim/`，SKILL 版本已替换为 1.11.0、无残留占位符；从解压目录运行脚本 help/`--dry-run` 成功。隔离真实安装 v1.11.0（`-QwenSourceDir`/ffmpeg/Node 复用本机，不下载）exit0、`doctorExit=0`；`%TEMP%` 测试根中 `skills/`、`claudeskills`、`wbskills` 三处均有 `chatcut-explainer-anim/SKILL.md` 与 scripts/library，已装脚本可独立干跑；测试临时目录已删。**未在另一台真人电脑/其他 Agent 实机从零安装；未对外部他人发布链接后的网络/客户端兼容做真机保证。**  
+
 ## v1.9.0 无现成引擎时按硬件推荐轻量模型（2026-12-22）
 
 37. **不再默认推荐/下载千问**：`check-machine.ps1` 新增 `modelRecommendation`（tier/preset/model/downloadMB/modelUrl/runtimeUrl/reason/alternatives）：低配 base q5_1≈57MB；≥16GB 且≥6核 small q5_1≈181MB；≥32GB 且≥12核 large-v3-turbo q5_0≈547MB；运行时 whisper.cpp 官方 win-x64 zip b5907≈9MB。完整预检本机（RAM 63.9GB/22核）实测输出 `performance / large-v3-turbo / 547MB` 与推荐理由；`checks.asr` 安装提示改为推荐 whisper.cpp，不再说默认千问2.3GB。已有任一引擎仍直接复用。  

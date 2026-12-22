@@ -1,0 +1,694 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f7efd9; }
+  .stage { position: absolute; inset: 0; overflow: hidden; background: #f7efd9; }
+  svg { display: block; width: 100%; height: 100%; }
+  text { font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="scene" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dotGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <circle cx="28" cy="28" r="3.2" fill="#1c1a17" opacity="0.075"/>
+    </pattern>
+    <radialGradient id="doorAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe178" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ffe178" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 背景 -->
+  <rect x="0" y="0" width="1080" height="1920" fill="#f7efd9"/>
+  <rect x="0" y="0" width="1080" height="1920" fill="url(#dotGrid)"/>
+  <circle cx="908" cy="1100" r="430" fill="#ffe8a3" opacity="0.55"/>
+  <ellipse id="doorGlow" cx="900" cy="1220" rx="330" ry="400" fill="url(#doorAura)" opacity="0.35"/>
+  <!-- 角落小星点 -->
+  <g stroke="#1c1a17" stroke-width="6" stroke-linejoin="round" fill="#ffc93c">
+    <path id="tw1" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(126,300)"/>
+    <path id="tw2" d="M0 -26 Q5 -5 26 0 Q5 5 0 26 Q-5 5 -26 0 Q-5 -5 0 -26 Z" transform="translate(965,248) scale(0.72)"/>
+  </g>
+
+  <!-- 地面 -->
+  <ellipse cx="900" cy="1548" rx="165" ry="17" fill="#1c1a17" opacity="0.10"/>
+  <ellipse id="manShadow" cx="360" cy="1547" rx="150" ry="16" fill="#1c1a17" opacity="0.12"/>
+  <path d="M64 1540 H1016" stroke="#1c1a17" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- 写着“开始”的门 -->
+  <g id="doorWrap">
+    <path d="M780 1540 V1010 A120 120 0 0 1 1020 1010 V1540 Z" fill="#ffc93c" stroke="#1c1a17" stroke-width="14" stroke-linejoin="round"/>
+    <path d="M808 1514 V1020 A92 92 0 0 1 992 1020 V1514 Z" fill="#ffd65c" stroke="#1c1a17" stroke-width="6" opacity="0.95"/>
+    <text x="900" y="1118" text-anchor="middle" font-size="84" font-weight="900" fill="#1c1a17" letter-spacing="4">开始</text>
+    <path d="M864 1152 H936" stroke="#1c1a17" stroke-width="7" stroke-linecap="round" opacity="0.5"/>
+    <g id="knob"><circle cx="840" cy="1284" r="19" fill="#1c1a17"/><circle cx="834" cy="1278" r="5" fill="#fff3c4"/></g>
+  </g>
+
+  <!-- 火柴人 -->
+  <g id="man">
+    <path id="tail2" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="tail1" fill="#ffc93c" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round"/>
+    <path id="legL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="legR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="footL" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="footR" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="torso" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    <path id="armL" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="armR" fill="none" stroke="#1c1a17" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="handL" r="11" fill="#1c1a17"/>
+    <circle id="handR" r="11" fill="#1c1a17"/>
+    <path id="collarInk" fill="none" stroke="#1c1a17" stroke-width="38" stroke-linecap="round"/>
+    <path id="collar" fill="none" stroke="#ffc93c" stroke-width="24" stroke-linecap="round"/>
+    <g id="head">
+      <circle r="64" fill="#fffdf6" stroke="#1c1a17" stroke-width="12"/>
+      <g class="expr" data-expr="normal">
+        <path d="M-35 -28 H-14 M14 -28 H35" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle class="eyeNL" cx="-22" cy="-4" r="7.5" fill="#1c1a17"/>
+        <circle class="eyeNR" cx="22" cy="-4" r="7.5" fill="#1c1a17"/>
+        <path d="M-18 22 Q0 36 18 22" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="happy" opacity="0">
+        <path d="M-36 -28 Q-22 -39 -10 -28 M10 -28 Q22 -39 36 -28" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-34 0 Q-22 -15 -10 0 M10 0 Q22 -15 34 0" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+        <path d="M-24 20 Q0 48 24 20" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="-43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+        <circle cx="43" cy="18" r="11" fill="#ff8a65" opacity="0.45"/>
+      </g>
+      <g class="expr" data-expr="worried" opacity="0">
+        <path d="M-36 -24 L-14 -34 M14 -34 L36 -24" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="-24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="24" cy="-2" r="14" fill="#ffffff" stroke="#1c1a17" stroke-width="5"/>
+        <circle cx="-22" cy="-1" r="4.6" fill="#1c1a17"/>
+        <circle cx="22" cy="-1" r="4.6" fill="#1c1a17"/>
+        <path d="M-22 29 Q-11 20 0 29 T22 29" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g class="expr" data-expr="strained" opacity="0">
+        <path d="M-38 -32 L-14 -22 M38 -32 L14 -22" fill="none" stroke="#1c1a17" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-36 -10 L-17 0 L-36 11 M36 -10 L17 0 L36 11" fill="none" stroke="#1c1a17" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="-25" y="18" width="50" height="25" rx="8" fill="#fffdf6" stroke="#1c1a17" stroke-width="7"/>
+        <path d="M-8 19 V42 M8 19 V42 M-24 30 H24" stroke="#1c1a17" stroke-width="5" opacity="0.85"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- 尘土 -->
+  <g id="dust"></g>
+
+  <!-- 卡片层 -->
+  <g id="cardLayer"></g>
+
+  <!-- 汗滴、盖章星爆 -->
+  <g id="sweats"></g>
+  <g id="spark" opacity="0">
+    <g id="sparkG" stroke="#1c1a17" stroke-width="7" stroke-linecap="round">
+      <path d="M0 -34 V-18 M0 34 V18 M-34 0 H-18 M34 0 H18 M-24 -24 L-13 -13 M24 24 L13 13 M-24 24 L-13 13 M24 -24 L13 -13"/>
+    </g>
+  </g>
+
+  <!-- 结尾：埋在卡片堆里举起的拇指 -->
+  <g id="aftermath">
+    <g id="stars"></g>
+    <path id="afterArm" fill="none" stroke="#1c1a17" stroke-width="16" stroke-linecap="round"/>
+    <g id="afterHand">
+      <circle r="18" fill="#1c1a17"/>
+      <path d="M8 -9 L27 -33" fill="none" stroke="#1c1a17" stroke-width="15" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
+</div>
+
+<script type="module">
+/* =====================================================================
+   火柴人概念动画样片 ——「等所有条件都齐了，才开始」
+   1080×1920 · 8.0s · 30fps 设计
+   纯 SVG + 确定性时间函数：render({timeSeconds}) 可任意向后/向前 seek
+   ===================================================================== */
+const DUR = 8.0;
+const CX = 360, CY0 = 900, R = 64, FLOOR = 1540, HIP0 = 1272;
+const CARD_W = 360, CARD_H = 100, CARD_STEP = 90, CARD_RX = 20;
+const NOTE_W = 250, NOTE_H = 86;
+const TC = 6.04;                 // 崩塌起点
+const INK = '#1c1a17', PAPER = '#f7efd9', YELLOW = '#ffc93c', CORAL = '#ff9c82';
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const easeInCubic = (x) => { x = clamp(x); return x * x * x; };
+const easeInOutCubic = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = (x, c1 = 1.70158) => { x = clamp(x); const c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const quad = (a, c, b, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+const fr = (n) => (Math.round(n * 100) / 100);
+const springIn = (x) => { if (x <= 0) return 0; return 1 - Math.exp(-7 * x) * Math.cos(11 * x); };
+
+/* ---------------- 图标（卡片左侧的小图形） ---------------- */
+const SW = 'stroke="#1c1a17" stroke-linejoin="round" stroke-linecap="round"';
+const ICONS = {
+  apple: `<circle cx="0" cy="5" r="19" fill="#ff8a65" ${SW} stroke-width="5"/><path d="M0 -15 Q2 -27 15 -28 Q15 -15 2 -13" fill="#79c98b" ${SW} stroke-width="5"/><path d="M0 -13 Q-1 -18 0 -20" fill="none" ${SW} stroke-width="5"/>`,
+  drop: `<path d="M0 -24 C12 -8 18 0 18 8 A18 18 0 1 1 -18 8 C-18 0 -12 -8 0 -24 Z" fill="#7fd4ff" ${SW} stroke-width="5"/><circle cx="-6" cy="7" r="4" fill="#ffffff" opacity="0.85"/>`,
+  comb: `<rect x="-23" y="-9" width="46" height="15" rx="6" fill="#ffc93c" ${SW} stroke-width="5"/><path d="M-17 6 V21 M-9 6 V21 M-1 6 V21 M7 6 V21 M15 6 V21" fill="none" ${SW} stroke-width="5"/>`,
+  shirt: `<path d="M-21 -16 L-8 -22 Q0 -12 8 -22 L21 -16 L29 -4 L16 4 L12 -2 L12 22 L-12 22 L-12 -2 L-16 4 L-29 -4 Z" fill="#a78bfa" ${SW} stroke-width="5"/>`,
+  bubble: `<path d="M-22 -18 H22 Q26 -18 26 -14 V10 Q26 16 20 16 H2 L-12 27 V16 H-22 Q-26 16 -26 10 V-14 Q-26 -18 -22 -18 Z" fill="#ffffff" ${SW} stroke-width="5"/><path d="M-12 0 H12" fill="none" ${SW} stroke-width="5"/>`,
+  sparkle: `<path d="M0 -24 L6 -7 L23 -7 L9 3 L14 20 L0 10 L-14 20 L-9 3 L-23 -7 L-6 -7 Z" fill="#ffd84d" ${SW} stroke-width="5"/>`,
+  bulb: `<circle cx="0" cy="-4" r="16" fill="#ffd84d" ${SW} stroke-width="5"/><rect x="-7" y="12" width="14" height="11" rx="3" fill="#1c1a17"/><path d="M-24 -16 L-30 -22 M24 -16 L30 -22 M0 -28 V-34" fill="none" ${SW} stroke-width="5"/>`,
+  picture: `<rect x="-23" y="-19" width="46" height="38" rx="7" fill="#bfe3f7" ${SW} stroke-width="5"/><path d="M-18 12 L-6 -4 L2 6 L9 -2 L19 12 Z" fill="#79c98b" ${SW} stroke-width="4"/>`,
+  camera: `<rect x="-24" y="-11" width="48" height="31" rx="8" fill="#8fa8ff" ${SW} stroke-width="5"/><circle cx="0" cy="4" r="10" fill="#fffdf6" ${SW} stroke-width="5"/><rect x="-13" y="-20" width="19" height="11" rx="4" fill="#1c1a17"/>`,
+  scissors: `<circle cx="-15" cy="11" r="8" fill="none" ${SW} stroke-width="5"/><circle cx="-15" cy="-11" r="8" fill="none" ${SW} stroke-width="5"/><path d="M-8 7 L21 -15 M-8 -7 L21 15" fill="none" ${SW} stroke-width="6"/>`,
+  bolt: `<path d="M5 -25 L-17 2 H-3 L-7 25 L18 -4 H3 Z" fill="#ffd84d" ${SW} stroke-width="5"/>`,
+  more: `<circle cx="-15" cy="0" r="7" fill="#ffc93c"/><circle cx="0" cy="0" r="7" fill="#ffc93c"/><circle cx="15" cy="0" r="7" fill="#ffc93c"/>`,
+};
+
+/* ---------------- 卡片数据 ---------------- */
+const INITIAL = [
+  { label: '减脂', icon: 'apple', appear: 0.48 },
+  { label: '护肤', icon: 'drop', appear: 0.98 },
+  { label: '发型', icon: 'comb', appear: 1.48 },
+  { label: '衣品', icon: 'shirt', appear: 1.98 },
+].map((c, i) => ({ ...c, id: i + 1, kind: 'initial', stamp: c.appear + 0.34, flyStart: c.appear + 0.44, land: c.appear + 0.62 }));
+
+const EXTRA_LABELS = [
+  ['语气', 'bubble'], ['妆容', 'sparkle'], ['打光', 'bulb'], ['背景', 'picture'],
+  ['设备', 'camera'], ['剪辑', 'scissors'], ['状态', 'bolt'], ['更多…', 'more'],
+];
+const EXTRAS = EXTRA_LABELS.map(([label, icon], j) => {
+  const k = 5 + j, land = 2.96 + j * 0.22;
+  return { id: k, kind: 'extra', label, icon, land, spawn: land - 0.30, theme: j === 7 ? 'dark' : 'coral' };
+});
+
+const LANDS = INITIAL.concat(EXTRAS).map((c) => c.land); // 1..12 落位时刻
+const D_TARGET = [0, 8, 20, 34, 50, 74, 102, 134, 170, 208, 250, 298, 360];
+const SPRING_TAU = 0.34;
+
+function dropAt(t) {
+  let D = 0;
+  for (let k = 1; k <= 12; k++) {
+    const age = t - LANDS[k - 1];
+    if (age > 0) D += (D_TARGET[k] - D_TARGET[k - 1]) * springIn(age / SPRING_TAU);
+  }
+  return D;
+}
+
+/* ---------------- 悬挂待检卡片 ---------------- */
+const HOVER_X = 580, HOVER_Y = 735;
+function hoverPos(t, k) {
+  return {
+    x: HOVER_X + Math.sin(t * 9 + k) * 2.6,
+    y: HOVER_Y + Math.sin(t * 11 + k * 0.8) * 4.2,
+    rot: Math.sin(t * 8 + k * 0.9) * 3.2,
+  };
+}
+
+/* ---------------- 弹性挤压时的人体骨架 ---------------- */
+function leanX(t, D) {
+  const load = clamp(D / 360, 0, 1.2);
+  return Math.sin(t * 5.8) * (0.7 + load * 4.1) + Math.sin(t * 13.1) * load * 1.0;
+}
+
+/* ---------------- 堆叠目标位置 ---------------- */
+function stackSway(t, D, factor) {
+  const load = clamp(D / 360, 0, 1.15);
+  let amp = 1.6 + load * 12.5;
+  if (t > 4.5) amp += (t - 4.5) * 4.2;
+  const sway = Math.sin(t * 5.8) * amp + Math.sin(t * 9.1 + 0.8) * amp * 0.34 * Math.min(1, load);
+  return sway * factor;
+}
+function stackState(k, t, D) {
+  const baseTop = CY0 - R + D;
+  const factor = Math.pow(Math.max(0, k - 1) / 11, 1.25);
+  const x = CX + leanX(t, D) + stackSway(t, D, factor);
+  const y = baseTop - CARD_H / 2 - (k - 1) * CARD_STEP;
+  const load = clamp(D / 360, 0, 1.15);
+  const rot = (k % 2 === 1 ? 1 : -1) * 0.85 + Math.sin(t * 5.8 + 0.6) * load * 1.15 * factor;
+  return { x, y, rot };
+}
+function noteStackState(t, D) {
+  const baseTop = CY0 - R + D;
+  const totalH = CARD_H + 11 * CARD_STEP + 6;
+  return {
+    x: CX + leanX(t, D) + stackSway(t, D, 1.04),
+    y: baseTop - totalH - NOTE_H / 2,
+    rot: Math.sin(t * 6.1) * 1.6,
+  };
+}
+
+/* ---------------- 崩塌后的落点 ---------------- */
+const FALL = {
+  1:  { x: 362, y: 1482, rot: -3,  dur: 0.40, arc: 50,  turns: 0 },
+  2:  { x: 286, y: 1468, rot: 7,   dur: 0.44, arc: 90,  turns: 1 },
+  3:  { x: 452, y: 1490, rot: -7,  dur: 0.46, arc: 120, turns: -1 },
+  4:  { x: 218, y: 1458, rot: -14, dur: 0.52, arc: 150, turns: 1 },
+  5:  { x: 524, y: 1470, rot: 13,  dur: 0.52, arc: 150, turns: -1 },
+  6:  { x: 588, y: 1500, rot: 18,  dur: 0.58, arc: 190, turns: 1 },
+  7:  { x: 158, y: 1488, rot: -18, dur: 0.58, arc: 180, turns: -1 },
+  8:  { x: 440, y: 1442, rot: 4,   dur: 0.64, arc: 235, turns: 1 },
+  9:  { x: 292, y: 1436, rot: -9,  dur: 0.64, arc: 235, turns: -1 },
+  10: { x: 540, y: 1438, rot: 8,   dur: 0.68, arc: 260, turns: 1 },
+  11: { x: 214, y: 1428, rot: 5,   dur: 0.70, arc: 280, turns: -1 },
+  12: { x: 392, y: 1416, rot: -6,  dur: 0.72, arc: 300, turns: 1 },
+  13: { x: 654, y: 1484, rot: 22,  dur: 0.62, arc: 200, turns: 1 },
+};
+let STACK_AT_TC = null;
+const fallState = (k, t) => {
+  const s0 = STACK_AT_TC[k], cfg = FALL[k];
+  const dt = t - TC, u = clamp(dt / cfg.dur);
+  const e = easeOutCubic(u);
+  const x = lerp(s0.x, cfg.x, e);
+  const y = lerp(s0.y, cfg.y, u) - cfg.arc * 4 * u * (1 - u);
+  const rot = s0.rot + (cfg.rot - s0.rot + 360 * cfg.turns) * easeOutCubic(u);
+  let sx = 1, sy = 1;
+  if (u >= 1) { const age = dt - cfg.dur; const ba = Math.exp(-age * 12) * Math.sin(age * 42) * 0.08; sx = 1 + ba; sy = 1 - ba; }
+  return { x, y, rot, sx, sy, done: u >= 1 };
+};
+
+/* ---------------- 简易两段骨骼 IK ---------------- */
+const ARM_A = 142, ARM_B = 140;
+function ik(sx, sy, hx, hy, l1, l2, dir) {
+  let dx = hx - sx, dy = hy - sy;
+  let d = Math.hypot(dx, dy);
+  const dmax = l1 + l2 - 0.5, dmin = Math.abs(l1 - l2) + 0.5;
+  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; }
+  if (d < dmin) { d = dmin; }
+  const base = Math.atan2(dy, dx);
+  const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const ang = Math.acos(cosA);
+  const theta = base + dir * ang;
+  const ex = sx + l1 * Math.cos(theta), ey = sy + l1 * Math.sin(theta);
+  const hx2 = sx + d * Math.cos(base), hy2 = sy + d * Math.sin(base);
+  return { ex, ey, hx: hx2, hy: hy2 };
+}
+
+/* =====================================================================
+   mount
+   ===================================================================== */
+export default function mount({ root, props }) {
+  const $ = (s) => root.querySelector(s);
+  const scene = $('#scene');
+
+  // ---- 生成卡片 DOM ----
+  const allCards = INITIAL.concat(EXTRAS);
+  function cardMarkup(c) {
+    const dark = c.theme === 'dark';
+    const fill = c.kind === 'initial' ? '#fffdf6' : dark ? '#1c1a17' : CORAL;
+    const textColor = dark ? '#ffc93c' : INK;
+    const badge = c.kind === 'initial'
+      ? `<g class="badge" transform="translate(131,0) scale(0.001)" opacity="0"><circle r="25" fill="#ffc93c" stroke="#1c1a17" stroke-width="7"/><path d="M-11 1 L-3 9 L12 -9" fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>`
+      : '';
+    const iconBlock = dark ? '' : `<g transform="translate(-126,0)">${ICONS[c.icon]}</g>`;
+    const labelAttrs = dark ? 'x="0" text-anchor="middle"' : 'x="-86"';
+    return `<g class="card" id="card-${c.id}">
+      <rect x="${-CARD_W / 2 + 9}" y="${-CARD_H / 2 + 9}" width="${CARD_W}" height="${CARD_H}" rx="${CARD_RX}" fill="#1c1a17" opacity="0.16"/>
+      <rect x="${-CARD_W / 2}" y="${-CARD_H / 2}" width="${CARD_W}" height="${CARD_H}" rx="${CARD_RX}" fill="${fill}" stroke="#1c1a17" stroke-width="9"/>
+      ${iconBlock}
+      <text ${labelAttrs} y="17" font-size="48" font-weight="900" fill="${textColor}" letter-spacing="1">${c.label}</text>
+      ${badge}
+    </g>`;
+  }
+  $('#cardLayer').innerHTML = allCards.map(cardMarkup).join('') + `
+    <g class="card" id="card-13">
+      <rect x="${-NOTE_W / 2 + 8}" y="${-NOTE_H / 2 + 8}" width="${NOTE_W}" height="${NOTE_H}" rx="18" fill="#1c1a17" opacity="0.15"/>
+      <rect x="${-NOTE_W / 2}" y="${-NOTE_H / 2}" width="${NOTE_W}" height="${NOTE_H}" rx="18" fill="#ffc93c" stroke="#1c1a17" stroke-width="9"/>
+      <text x="0" y="18" text-anchor="middle" font-size="50" font-weight="900" fill="#1c1a17">等一下！</text>
+    </g>`;
+  const cardEls = {}; const badgeEls = {};
+  for (let k = 1; k <= 13; k++) {
+    const el = root.querySelector('#card-' + k); cardEls[k] = el;
+    const b = el.querySelector('.badge'); if (b) badgeEls[k] = b;
+  }
+
+  // ---- 尘土 / 汗滴 / 星星 ----
+  const PUFFS = [
+    { x: 262, y: 1498, r0: 12, r1: 76, dx: -72, dy: -38, delay: 0.02 },
+    { x: 360, y: 1506, r0: 14, r1: 88, dx: -22, dy: -62, delay: 0.06 },
+    { x: 474, y: 1498, r0: 12, r1: 80, dx: 30, dy: -54, delay: 0.03 },
+    { x: 580, y: 1504, r0: 14, r1: 80, dx: 74, dy: -42, delay: 0.09 },
+    { x: 690, y: 1504, r0: 10, r1: 66, dx: 96, dy: -24, delay: 0.13 },
+    { x: 190, y: 1512, r0: 10, r1: 62, dx: -86, dy: -14, delay: 0.10 },
+    { x: 420, y: 1436, r0: 10, r1: 56, dx: -30, dy: -24, delay: 0.08 },
+    { x: 548, y: 1444, r0: 10, r1: 58, dx: 44, dy: -18, delay: 0.12 },
+  ];
+  $('#dust').innerHTML = PUFFS.map(() => `<circle cx="0" cy="0" r="0" fill="#fffbf0" opacity="0"/>`).join('');
+  const puffEls = Array.from(root.querySelectorAll('#dust circle'));
+  const SWEAT_PATH = 'M0 -11 C6 -3 9 1 9 6 A9 9 0 1 1 -9 6 C-9 1 -6 -3 0 -11 Z';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const sweatsG = $('#sweats');
+  for (let i = 0; i < 4; i++) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('class', 'sweat'); p.setAttribute('d', SWEAT_PATH);
+    p.setAttribute('fill', '#6ec6ff'); p.setAttribute('stroke', '#1c1a17'); p.setAttribute('stroke-width', '4'); p.setAttribute('opacity', '0');
+    sweatsG.appendChild(p);
+  }
+  const sweatEls = Array.from(root.querySelectorAll('#sweats .sweat'));
+  const STAR_PATH = 'M0 -22 Q4 -4 22 0 Q4 4 0 22 Q-4 4 -22 0 Q-4 -4 0 -22 Z';
+  const starsG = $('#stars');
+  for (let i = 0; i < 3; i++) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', STAR_PATH); p.setAttribute('fill', '#ffc93c'); p.setAttribute('stroke', '#1c1a17'); p.setAttribute('stroke-width', '5'); p.setAttribute('stroke-linejoin', 'round');
+    starsG.appendChild(p);
+  }
+  const starEls = Array.from(root.querySelectorAll('#stars path'));
+
+  // ---- 节点引用 ----
+  const el = {
+    man: $('#man'), manShadow: $('#manShadow'), head: $('#head'),
+    tail1: $('#tail1'), tail2: $('#tail2'), legL: $('#legL'), legR: $('#legR'), footL: $('#footL'), footR: $('#footR'),
+    torso: $('#torso'), armL: $('#armL'), armR: $('#armR'), handL: $('#handL'), handR: $('#handR'),
+    collarInk: $('#collarInk'), collar: $('#collar'),
+    doorWrap: $('#doorWrap'), doorGlow: $('#doorGlow'), knob: $('#knob'), tw1: $('#tw1'), tw2: $('#tw2'),
+    spark: $('#spark'), sparkG: $('#sparkG'),
+    afterArm: $('#afterArm'), afterHand: $('#afterHand'),
+  };
+  const exprEls = Array.from(root.querySelectorAll('#head .expr'));
+  const attr = (node, a, v) => node.setAttribute(a, String(v));
+
+  // 堆叠崩塌瞬间的状态快照（确定性，可在 mount 时算好）
+  const D_TC = dropAt(TC);
+  STACK_AT_TC = {};
+  for (let k = 1; k <= 12; k++) STACK_AT_TC[k] = stackState(k, TC, D_TC);
+  STACK_AT_TC[13] = noteStackState(TC, D_TC);
+
+  function render({ timeSeconds }) {
+    const t = Math.max(0, Math.min(DUR, Number(timeSeconds) || 0));
+    const D = dropAt(t);
+    const load = clamp(D / 360, 0, 1.2);
+
+    /* ================= 火柴人 ================= */
+    const manHidden = t >= TC + 0.025;
+    el.man.style.display = manHidden ? 'none' : 'inline';
+    el.manShadow.style.display = manHidden ? 'none' : 'inline';
+    if (!manHidden) {
+      const intro = t < 0.40 ? easeOutBack(clamp(t / 0.36), 1.2) : 1;
+      const introY = (1 - intro) * 250;
+      el.man.setAttribute('transform', `translate(0 ${fr(introY)})`);
+      el.man.style.opacity = String(clamp(t / 0.10));
+      el.manShadow.setAttribute('rx', fr(150 + load * 22));
+      el.manShadow.style.opacity = String(0.12 * clamp(t / 0.2));
+
+      const cx = CX + leanX(t, D);
+      const cy = CY0 + D + (t > 0.4 ? Math.sin(t * 2.1) * 1.4 * (1 - Math.min(1, load * 2.5)) : 0);
+      const hipX = CX + (cx - CX) * 0.36;
+      const hipY = HIP0 + D * 0.42 + Math.sin(t * 15) * 1.4 * load;
+      const neckY = cy + R - 3;
+      const torsoLen = hipY - neckY;
+      const shY = neckY + Math.max(8, torsoLen * 0.115);
+
+      // 腿：真正的膝盖两段折线。越沉，髋越往下、两膝越往外撑开（深蹲）。
+      const ankleLX = CX - 76, ankleRX = CX + 76, ankleY = FLOOR - 6;
+      const legL = ik(hipX, hipY, ankleLX, ankleY, 137, 137, 1);
+      const legR = ik(hipX, hipY, ankleRX, ankleY, 137, 137, -1);
+      attr(el.legL, 'd', `M ${fr(hipX)} ${fr(hipY)} L ${fr(legL.ex)} ${fr(legL.ey)} L ${fr(legL.hx)} ${fr(legL.hy)}`);
+      attr(el.legR, 'd', `M ${fr(hipX)} ${fr(hipY)} L ${fr(legR.ex)} ${fr(legR.ey)} L ${fr(legR.hx)} ${fr(legR.hy)}`);
+      attr(el.footL, 'd', `M ${fr(legL.hx)} ${fr(legL.hy)} L ${fr(legL.hx - 34)} ${fr(legL.hy + 4)}`);
+      attr(el.footR, 'd', `M ${fr(legR.hx)} ${fr(legR.hy)} L ${fr(legR.hx + 34)} ${fr(legR.hy + 4)}`);
+      // 躯干
+      attr(el.torso, 'd', `M ${fr(cx)} ${fr(neckY - 2)} L ${fr(hipX)} ${fr(hipY)}`);
+
+      // 姿态与手臂
+      const stampWin = (() => {
+        for (const c of INITIAL) {
+          if (t >= c.stamp - 0.16 && t <= c.stamp + 0.16) {
+            const p = t <= c.stamp ? easeOutCubic((t - (c.stamp - 0.16)) / 0.16) : 1 - easeInOutCubic((t - c.stamp) / 0.16);
+            return { c, p };
+          }
+        }
+        return null;
+      })();
+      let handTL, handTR;
+      const restL = { x: cx - 106, y: hipY - 38 };
+      const restR = { x: cx + 106, y: hipY - 38 };
+      if (t >= 2.60 && t < 2.70) {
+        // “搞定四项！”欢呼
+        const pop = easeOutBack(clamp((t - 2.60) / 0.14));
+        handTL = { x: cx - lerp(106, 235, pop), y: lerp(hipY - 38, cy - 10, pop) };
+        handTR = { x: cx + lerp(106, 235, pop), y: lerp(hipY - 38, cy - 10, pop) };
+      } else if (t >= 2.70) {
+        // 越堆越多，手忙脚乱地找平衡
+        const flail = t > 4.5 ? 1.45 : 1;
+        const amp = (16 + load * 10) * flail;
+        handTL = { x: cx - 234 + Math.sin(t * 12.1 + 2.1) * amp * 0.85, y: shY + 24 + Math.sin(t * 10.4 + 0.4) * 26 * flail };
+        handTR = { x: cx + 234 + Math.sin(t * 11.2) * amp * 0.85, y: shY + 24 + Math.sin(t * 13.3 + 0.8) * 28 * flail };
+      } else {
+        handTL = { ...restL };
+        handTR = { ...restR };
+        if (stampWin) {
+          const hp = hoverPos(stampWin.c.stamp, stampWin.c.id);
+          const hit = { x: hp.x - 54, y: hp.y + 36 };
+          handTR = { x: lerp(restR.x, hit.x, stampWin.p), y: lerp(restR.y, hit.y, stampWin.p) };
+        }
+      }
+      const shLX = cx - 3, shRX = cx + 3;
+      const armL = ik(shLX, shY, handTL.x, handTL.y, ARM_A, ARM_B, -1);
+      const armR = ik(shRX, shY, handTR.x, handTR.y, ARM_A, ARM_B, 1);
+      attr(el.armL, 'd', `M ${fr(shLX)} ${fr(shY)} L ${fr(armL.ex)} ${fr(armL.ey)} L ${fr(armL.hx)} ${fr(armL.hy)}`);
+      attr(el.armR, 'd', `M ${fr(shRX)} ${fr(shY)} L ${fr(armR.ex)} ${fr(armR.ey)} L ${fr(armR.hx)} ${fr(armR.hy)}`);
+      attr(el.handL, 'cx', fr(armL.hx)); attr(el.handL, 'cy', fr(armL.hy));
+      attr(el.handR, 'cx', fr(armR.hx)); attr(el.handR, 'cy', fr(armR.hy));
+
+      // 围巾
+      const wave = Math.sin(t * 9.2) * (13 - 6 * Math.min(1, load));
+      attr(el.collarInk, 'd', `M ${fr(cx - 40)} ${fr(neckY + 4)} Q ${fr(cx)} ${fr(neckY + 31)} ${fr(cx + 40)} ${fr(neckY + 4)}`);
+      attr(el.collar, 'd', `M ${fr(cx - 40)} ${fr(neckY + 4)} Q ${fr(cx)} ${fr(neckY + 31)} ${fr(cx + 40)} ${fr(neckY + 4)}`);
+      attr(el.tail1, 'd', `M ${fr(cx - 28)} ${fr(neckY + 16)} C ${fr(cx - 92)} ${fr(neckY + 2 + wave)} ${fr(cx - 142)} ${fr(neckY + 34 - wave)} ${fr(cx - 196)} ${fr(neckY + 18 + wave * 0.55)} L ${fr(cx - 162)} ${fr(neckY + 50 - wave * 0.35)} C ${fr(cx - 112)} ${fr(neckY + 54 + wave)} ${fr(cx - 72)} ${fr(neckY + 46)} ${fr(cx - 30)} ${fr(neckY + 34)} Z`);
+      attr(el.tail2, 'd', `M ${fr(cx - 30)} ${fr(neckY + 22)} C ${fr(cx - 78)} ${fr(neckY + 20 + wave * 0.8)} ${fr(cx - 112)} ${fr(neckY + 44 - wave * 0.6)} ${fr(cx - 150)} ${fr(neckY + 38 + wave * 0.45)} L ${fr(cx - 128)} ${fr(neckY + 62 - wave * 0.3)} C ${fr(cx - 92)} ${fr(neckY + 62 + wave * 0.8)} ${fr(cx - 62)} ${fr(neckY + 50)} ${fr(cx - 30)} ${fr(neckY + 39)} Z`);
+
+      // 表情
+      let expr = 'normal';
+      for (const c of INITIAL) {
+        if (t >= c.stamp - 0.10 && t < c.stamp + 0.14) expr = 'happy';
+      }
+      if (t >= 2.60 && t < 2.78) expr = 'happy';
+      if (t >= 2.78 && t < 4.55) expr = 'worried';
+      if (t >= 4.55) expr = 'strained';
+      for (const g of exprEls) g.setAttribute('opacity', g.getAttribute('data-expr') === expr ? '1' : '0');
+      // 视线跟着悬停卡 / 门
+      const expecting = (t >= 1.62 && t < 1.96) || (t >= 2.56 && t < 2.78);
+      const eyeDX = expecting ? 5 : 0, eyeDY = expecting ? -1.5 : 0;
+      const eyeL = root.querySelector('.eyeNL'), eyeR = root.querySelector('.eyeNR');
+      if (eyeL) { attr(eyeL, 'cx', -22 + eyeDX); attr(eyeL, 'cy', -4 + eyeDY); attr(eyeR, 'cx', 22 + eyeDX); attr(eyeR, 'cy', -4 + eyeDY); }
+      let tilt = 0;
+      if (stampWin) tilt = 5.5 * Math.sin(stampWin.p * Math.PI / 2);
+      else if (t >= 2.60 && t < 2.80) tilt = -4;
+      else if (t >= 2.80) tilt = Math.sin(t * 7.5) * (2.2 + load * 3.5);
+      else tilt = Math.sin(t * 3.2) * 1.2;
+      el.head.setAttribute('transform', `translate(${fr(cx)} ${fr(cy)}) rotate(${fr(tilt)})`);
+    }
+
+    /* ================= 门的小反应 ================= */
+    const doorBounce = t >= 2.58 && t < 2.90 ? Math.sin(((t - 2.58) / 0.32) * Math.PI) * 12 : 0;
+    el.doorWrap.setAttribute('transform', `translate(0 ${fr(-doorBounce)})`);
+    const glowBase = 0.22 + 0.09 * Math.sin(t * 3.2);
+    const excite = t >= 2.56 && t < 2.92 ? Math.sin(((t - 2.56) / 0.36) * Math.PI) : 0;
+    el.doorGlow.setAttribute('opacity', fr(glowBase + excite * 0.55 + (manHidden ? 0.06 * Math.sin(t * 2) : 0)));
+    const knobRot = excite * 16 * Math.sin((t - 2.56) * 46) + (t > 2.92 && t < 4.5 ? Math.sin(t * 2.4) * 2 : 0);
+    el.knob.setAttribute('transform', `rotate(${fr(knobRot)} 840 1284)`);
+    el.tw1.setAttribute('opacity', fr(0.55 + 0.35 * Math.sin(t * 3.1)));
+    el.tw2.setAttribute('opacity', fr(0.55 + 0.35 * Math.sin(t * 3.1 + 1.8)));
+
+    /* ================= 卡片状态 ================= */
+    const stampHit = [];
+    // 初始四张
+    for (const c of INITIAL) {
+      const k = c.id, node = cardEls[k];
+      let stt = null;
+      if (t >= c.appear && t < c.land) {
+        if (t < c.flyStart) {
+          const u = clamp((t - c.appear) / 0.16);
+          const e = easeOutCubic(u);
+          const hp = hoverPos(t, k);
+          const sx0 = 1170, sy0 = 430 + (k - 1) * 70;
+          const sc = lerp(0.55, 1, easeOutBack(u, 1.4));
+          let rot = lerp(34 - k * 8, hp.rot, e);
+          let scx = sc, scy = sc;
+          // 盖章瞬间的小抖
+          const dts = t - c.stamp;
+          if (dts >= 0 && dts < 0.18) { const wob = Math.exp(-dts * 18) * Math.sin(dts * 55); rot += wob * 7; scx *= 1 + wob * 0.07; scy *= 1 - wob * 0.06; }
+          stt = { x: lerp(sx0, hp.x, e), y: lerp(sy0, hp.y, e), rot, sx: scx, sy: scy };
+        } else {
+          const u = clamp((t - c.flyStart) / (c.land - c.flyStart));
+          const e = easeInOutCubic(u);
+          const p0 = hoverPos(c.flyStart, k);
+          const p1 = stackState(k, t, D);
+          const ctrlX = (p0.x + p1.x) / 2 + 26, ctrlY = Math.min(p0.y, p1.y) - 54;
+          stt = { x: quad(p0.x, ctrlX, p1.x, e), y: quad(p0.y, ctrlY, p1.y, e), rot: lerp(hoverPos(c.flyStart, k).rot, p1.rot, e) + Math.sin(e * Math.PI) * 11, sx: 1, sy: 1 };
+        }
+        // 检查徽章
+        const b = badgeEls[k];
+        if (t >= c.stamp) {
+          const bs = easeOutBack(clamp((t - c.stamp) / 0.16), 3);
+          b.setAttribute('transform', `translate(131,0) scale(${fr(Math.max(0.001, bs))})`);
+          b.setAttribute('opacity', '1');
+        } else { b.setAttribute('transform', 'translate(131,0) scale(0.001)'); b.setAttribute('opacity', '0'); }
+        if (t >= c.stamp && !stampHit.some((x) => x.id === k)) stampHit.push({ id: k, stamp: c.stamp });
+      } else if (t >= c.land && t < TC) {
+        const s = stackState(k, t, D);
+        const age = t - c.land;
+        const ba = Math.exp(-age * 10) * Math.sin(age * 36) * 0.11;
+        stt = { ...s, sx: 1 + ba * 0.65, sy: 1 - ba };
+        const b = badgeEls[k];
+        const bs = Math.max(1, easeOutBack(clamp((t - c.stamp) / 0.16), 3));
+        b.setAttribute('transform', `translate(131,0) scale(${fr(bs)})`);
+        b.setAttribute('opacity', '1');
+      } else if (t >= TC) {
+        stt = fallState(k, t);
+      }
+      if (!stt) { node.style.display = 'none'; continue; }
+      node.style.display = 'inline';
+      node.setAttribute('transform', `translate(${fr(stt.x)} ${fr(stt.y)}) rotate(${fr(stt.rot)}) scale(${fr(stt.sx ?? 1)} ${fr(stt.sy ?? 1)})`);
+    }
+    // 额外八张
+    EXTRAS.forEach((c, j) => {
+      const k = c.id, node = cardEls[k];
+      const SPAWN_POS = {
+        5: { x: 1160, y: 430, rot: 70 }, 6: { x: -90, y: 560, rot: -65 },
+        7: { x: 1170, y: 560, rot: 55 }, 8: { x: -80, y: 360, rot: -80 },
+        9: { x: 1180, y: 300, rot: 50 }, 10: { x: -90, y: 470, rot: -55 },
+        11: { x: 1180, y: 620, rot: 65 }, 12: { x: -80, y: 260, rot: -70 },
+      }[k];
+      let stt = null;
+      if (t >= c.spawn && t < c.land) {
+        const u = clamp((t - c.spawn) / (c.land - c.spawn));
+        const e = easeOutCubic(u);
+        const p0 = SPAWN_POS;
+        const p1 = stackState(k, t, D);
+        const ctrlX = lerp(p0.x, p1.x, 0.42), ctrlY = Math.min(p0.y, p1.y) - (105 + (k % 3) * 34);
+        stt = { x: quad(p0.x, ctrlX, p1.x, e), y: quad(p0.y, ctrlY, p1.y, e), rot: lerp(p0.rot, p1.rot, e), sx: lerp(0.72, 1, e), sy: lerp(0.72, 1, e) };
+      } else if (t >= c.land && t < TC) {
+        const s = stackState(k, t, D);
+        const age = t - c.land;
+        const ba = Math.exp(-age * 10) * Math.sin(age * 36) * 0.11;
+        stt = { ...s, sx: 1 + ba * 0.65, sy: 1 - ba };
+      } else if (t >= TC) {
+        stt = fallState(k, t);
+      }
+      if (!stt) { node.style.display = 'none'; return; }
+      node.style.display = 'inline';
+      node.setAttribute('transform', `translate(${fr(stt.x)} ${fr(stt.y)}) rotate(${fr(stt.rot)}) scale(${fr(stt.sx ?? 1)} ${fr(stt.sy ?? 1)})`);
+    });
+    // “等一下！”小牌
+    {
+      const node = cardEls[13];
+      const appear = 5.30, flyStart = 5.86, land = 6.00;
+      let stt = null;
+      if (t >= appear && t < flyStart) {
+        const u = clamp((t - appear) / 0.24);
+        const pop = easeOutBack(u, 2.2);
+        stt = {
+          x: 868 + Math.sin(t * 11) * 8,
+          y: 610 + Math.sin(t * 7.2) * 11,
+          rot: -7 + Math.sin(t * 9.5) * 4 + (1 - u) * 0.1,
+          sx: 0.25 + 0.75 * pop, sy: 0.25 + 0.75 * pop,
+        };
+      } else if (t >= flyStart && t < land) {
+        const u = clamp((t - flyStart) / (land - flyStart));
+        const e = easeInOutCubic(u);
+        const p1 = noteStackState(Math.min(TC, t + 0.02), D);
+        stt = { x: quad(868, 700, p1.x, e), y: quad(610, 330, p1.y, e), rot: lerp(-7, p1.rot, e) + Math.sin(e * Math.PI) * 16, sx: 1, sy: 1 };
+      } else if (t >= land && t < TC) {
+        const s = noteStackState(t, D);
+        const age = t - land;
+        const ba = Math.exp(-age * 16) * Math.sin(age * 46) * 0.12;
+        stt = { ...s, sx: 1 + ba * 0.6, sy: 1 - ba };
+      } else if (t >= TC) {
+        stt = fallState(13, t);
+      }
+      if (!stt) { node.style.display = 'none'; }
+      else {
+        node.style.display = 'inline';
+        node.setAttribute('transform', `translate(${fr(stt.x)} ${fr(stt.y)}) rotate(${fr(stt.rot)}) scale(${fr(stt.sx ?? 1)} ${fr(stt.sy ?? 1)})`);
+      }
+    }
+
+    /* ================= 盖章星爆 ================= */
+    let spark = null;
+    for (const c of INITIAL) {
+      const age = t - c.stamp;
+      if (age >= 0 && age < 0.24) { spark = { age, hp: hoverPos(c.stamp, c.id) }; break; }
+    }
+    if (spark) {
+      const u = spark.age / 0.24;
+      el.spark.setAttribute('opacity', fr(1 - u));
+      el.sparkG.setAttribute('transform', `translate(${fr(spark.hp.x - 54)} ${fr(spark.hp.y + 36)}) rotate(${fr(u * 50)}) scale(${fr(0.45 + u * 0.95)})`);
+    } else el.spark.setAttribute('opacity', '0');
+
+    /* ================= 汗滴 ================= */
+    const sweatActive = t >= 2.95 && t < TC && !manHidden;
+    for (let i = 0; i < sweatEls.length; i++) {
+      const node = sweatEls[i];
+      if (!sweatActive) { node.setAttribute('opacity', '0'); continue; }
+      const period = 0.78, phase = i * 0.22;
+      const age = ((t - 2.95 - phase) % period + period) % period;
+      const u = age / period;
+      const dirs = [
+        { x: -108, y: -95 }, { x: 118, y: -80 }, { x: -96, y: -4 }, { x: 126, y: 4 },
+      ][i];
+      const cxh = CX + leanX(t, D), cyh = CY0 + D;
+      const x = cxh + dirs.x * (0.45 + u * 1.15) + Math.sin(t * 14 + i) * 3;
+      const y = cyh + dirs.y * (0.45 + u * 0.9) + 150 * u * u;
+      const op = u < 0.1 ? u / 0.1 : Math.max(0, 1 - (u - 0.1) / 0.9);
+      node.setAttribute('opacity', fr(op));
+      node.setAttribute('transform', `translate(${fr(x)} ${fr(y)}) rotate(${i % 2 ? 18 : -18}) scale(${fr(0.72 + 0.25 * Math.sin(u * Math.PI))})`);
+    }
+
+    /* ================= 崩塌、尘土、手和星星 ================= */
+    if (t >= TC) {
+      const dt = t - TC;
+      PUFFS.forEach((p, i) => {
+        const node = puffEls[i];
+        const d = dt - p.delay;
+        if (d <= 0) { node.setAttribute('opacity', '0'); return; }
+        const u = clamp(d / 0.62);
+        const e = easeOutCubic(u);
+        node.setAttribute('cx', fr(p.x + p.dx * e));
+        node.setAttribute('cy', fr(p.y + p.dy * e));
+        node.setAttribute('r', fr(lerp(p.r0, p.r1, e)));
+        node.setAttribute('opacity', fr((1 - u) * 0.9));
+      });
+      // 手
+      const p = easeOutBack(clamp((t - 6.58) / 0.40), 1.5);
+      if (p > 0.001) {
+        const baseX = 498, baseY = 1450;
+        const hx = baseX + 22 + Math.sin(t * 8.2) * 7;
+        const hy = baseY - 252 * p + Math.sin(t * 13.3) * 5;
+        el.afterArm.setAttribute('d', `M ${baseX} ${baseY} Q ${fr(baseX - 46)} ${fr(baseY - 138 * p)} ${fr(hx - 10)} ${fr(hy + 16)}`);
+        el.afterHand.setAttribute('transform', `translate(${fr(hx)} ${fr(hy)}) rotate(${fr(-8 + Math.sin(t * 10.5) * 8)}) scale(${fr(Math.max(0.05, p))})`);
+        el.afterArm.style.opacity = String(clamp(p));
+        el.afterHand.style.opacity = String(clamp(p));
+      } else { el.afterArm.style.opacity = '0'; el.afterHand.style.opacity = '0'; }
+      // 头顶转圈的星星
+      const sActive = clamp((t - 6.66) / 0.22);
+      for (let i = 0; i < starEls.length; i++) {
+        const ang = t * 2.7 + i * (Math.PI * 2 / 3);
+        const sx = 428 + Math.cos(ang) * 152;
+        const sy = 1042 + Math.sin(ang) * 46;
+        const sc = (1.02 + 0.26 * Math.sin(ang)) * sActive;
+        starEls[i].setAttribute('opacity', fr(sActive));
+        starEls[i].setAttribute('transform', `translate(${fr(sx)} ${fr(sy)}) rotate(${fr(Math.sin(ang) * 22)}) scale(${fr(sc)})`);
+      }
+    } else {
+      puffEls.forEach((n) => n.setAttribute('opacity', '0'));
+      el.afterArm.style.opacity = '0'; el.afterHand.style.opacity = '0';
+      starEls.forEach((n) => n.setAttribute('opacity', '0'));
+    }
+  }
+
+  render({ timeSeconds: 0 });
+  return {
+    update({ props: next }) { /* 本样片为概念演示，文案内置；后续模板化再接入 props */ },
+    render,
+    dispose() {},
+  };
+}
+
+/* ---------- 本地 Chrome 预览钩子：只有在 ?__preview=1 时才自动挂载，ChatCut 导入时不会触发 ---------- */
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('__preview') === '1') {
+    const m = mount({ root: document.documentElement, props: {}, timeline: {}, viewport: { width: 1080, height: 1920 } });
+    m.render({ timeSeconds: Number(q.get('t') || 0) });
+    window.__seek = (t) => m.render({ timeSeconds: Number(t) || 0 });
+  }
+} catch (e) { /* 忽略本地预览钩子错误 */ }
+</script>
+</body>
+</html>
