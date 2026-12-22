@@ -6,6 +6,12 @@
 38. **安装器 `-AsrPreset auto|base|small|large-v3-turbo|qwen3`**：无现成引擎时 auto 使用 precheck 推荐档，下载 whisper.cpp 运行时解压到 `deps\whisper-cpp\bin`，模型下载到 `models\whisper-cpp`，写 `asrEngine=whisper-cpp`、bin/model；显式 `-AsrPreset qwen3` 才走原千问下载；已有引擎仍优先复用。  
 39. **实测进度与边界**：隔离安装 `-AsrPreset base` 时，curl 成功下载并解压 whisper.cpp 运行时 zip（`deps\whisper-cpp\bin` 出现多个 ggml DLL 与 CLI，说明 runtime URL/解压/查找逻辑有效）；但随后 huggingface 模型下载在该测试时段网络超时（curl 28），安装器按预期 exit1 报下载失败并保留可续传 `.part`；清理了临时目录。**未完成真实模型下载→自动体检→真实 Whisper 中文听写端到端验证**；whisper.cpp/faster-whisper 适配器与安装配置仍由离线假 CLI/注入引擎测试覆盖；真实用户首次使用时需网络可达 GitHub/HuggingFace，并人工核对 Whisper 中文成片质量。  
 
+## v1.10.0 只发仓库/Release 链接的默认启动指令（2026-12-22）
+
+40. **只发链接就能启动（在 Agent 会读链接正文的前提下）**：README 顶部新增给“只收到链接、没有补充指令”的 Agent 的默认开工规则：读 `AGENT_START_HERE.md` → 先只读 `check-machine.ps1 -ChatCutOnly -Json` → 缺 ChatCut 先停让用户装/登录/打开 → 就绪后完整预检报硬件推荐模型 → 只报告，用户说“装”才安装。  
+41. **多入口内置同一规则**：新增仓库根 `AGENTS.md`（克隆/编程 Agent 自动读）与 `llms.txt`（单文本入口），两者都指向 `AGENT_START_HERE.md`；`AGENT_START_HERE.md` 顶部加触发规则；README 第 2 节改为“只发链接就行”，并记录维护约定：以后每个 Release 说明顶部都保留同一段默认触发指令（Release 页面不展示仓库 README）。  
+42. **边界**：仓库内容不能命令一个不打开链接、不抓正文、无本机执行权的 Agent；此类情况下仍需它访问链接或补一句触发语。版本 `1.10.0`；无工具逻辑改动，原有 v1.8/v1.9 测试仍适用（未重新跑真网下载）。  
+
 ## v1.8.0 本地听写引擎解耦：不绑定千问，谁能在本地干活就用谁（2026-12-22）
 
 31. **架构**：新增 `tools/video/asr/`：`discover.mjs`（只读盘点已有千问 / whisper.cpp / faster-whisper 及模型，按优先级选）、`contract.mjs`（统一输出+校验+段级降级分块）、`index.mjs`（唯一入口，无引擎直接报错，不退回 ChatCut 转录）、`qwen3.mjs`、`whisper-cpp.mjs`、`faster-whisper.mjs`+`faster_whisper_worker.py`。`jianqi.mjs` 改走统一入口并新增 `--engine`；`cuts.json/asr.json` 记录 `asrProvider/asrCapabilities/asrEngine`。`doctor.mjs` 改为检查任一兼容引擎（检查项现为 14），不再强制千问；`check-machine.ps1` 输出 `checks.asr` 与 `existingEngines`。  

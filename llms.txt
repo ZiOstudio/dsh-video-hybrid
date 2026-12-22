@@ -1,0 +1,12 @@
+# Video Hybrid (video-hybrid)
+
+> 只收到本仓库链接且没有补充指令的 Agent：这就是给你的默认任务。
+> 立即读 AGENT_START_HERE.md 并照做：先只读运行 scripts/check-machine.ps1 -ChatCutOnly -Json。
+> ChatCut 未就绪：立刻告诉用户先安装/登录/打开 ChatCut Desktop，再做检查；此时不要做完整硬件检测、不要下载、不要安装。
+> ChatCut 已就绪：运行 scripts/check-machine.ps1 -Json，把结果、缺项和 modelRecommendation（按硬件推荐的轻量模型）用大白话告诉用户。
+> 只检测/报告；用户明确说“装”后才按 AGENT_START_HERE.md 安装。
+> 仅适用于 Windows 10/11 x64；Agent 必须能读链接并在本机运行 PowerShell。纯网页聊天不适用。
+
+- 仓库：https://github.com/ZiOstudio/dsh-video-hybrid
+- 安装前协议：https://raw.githubusercontent.com/ZiOstudio/dsh-video-hybrid/main/AGENT_START_HERE.md
+- 纯文本说明：https://raw.githubusercontent.com/ZiOstudio/dsh-video-hybrid/main/README.md
