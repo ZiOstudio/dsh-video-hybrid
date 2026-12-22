@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "testedAt": "2026-12-21",
-  "testedAppVersion": "0.12.23",
+  "testedAt": "2026-12-22",
+  "testedAppVersion": "0.12.27",
   "testedMcpServerVersion": "0.2.0",
-  "testedToolCount": 102,
+  "testedToolCount": 105,
   "requiredTools": [
     "create_project",
     "push_asset",
@@ -22,5 +22,5 @@
     { "name": "read_billing", "expect": "返回对象含数值 availableCredits（积分前后核对依赖它）" },
     { "name": "list_projects", "expect": "返回对象含 projects 数组（只读接口形状探针）" }
   ],
-  "policy": "测试过的 ChatCut 版本是 0.12.23 / MCP 0.2.0。启动时只读检查必需工具、read_billing/list_projects 返回形状与安装器版本；版本不同但工具和探针全过 => untested-version，只警告不阻拦并写入结果文件的 chatcut 块；缺工具/探针失败 => incompatible，在创建项目、导出等任何写入之前停止。不要自动更新或自动回滚 ChatCut，更新由用户决定。"
+  "policy": "测试过的 ChatCut 版本是 0.12.27 / MCP 0.2.0（2026-12-22 已用 6 分钟竖屏真人素材走通 build → finish 本地导出 1080p → verify）。启动时只读检查必需工具、read_billing/list_projects 返回形状与安装器版本；版本不同但工具和探针全过 => untested-version，只警告不阻拦并写入结果文件的 chatcut 块；缺工具/探针失败 => incompatible，在创建项目、导出等任何写入之前停止。注意 0.12.27 的 read_captions 默认每页 50、最大 100 并带 page.hasMore/nextOffset；bridge 已用 chatcut-paginate.mjs 翻页回读全部字幕卡（不要只读第一页）。不要自动更新或自动回滚 ChatCut，更新由用户决定。"
 }

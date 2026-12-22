@@ -1,5 +1,18 @@
 # 测试记录与维护者回归
 
+## v1.5.0 真实素材全流程验收（2026-12-22，ChatCut 0.12.27）
+
+20. **真实素材**：`G:\.【自媒体】\视频原素材\001你永远不可能准备好一切.mp4`（371.909s，1088×1920，29.97fps，H.264/AAC mono，583,415,896 字节）。这不是双机位，是单路真人竖屏口播；用它重走完整主流程，不沿用旧 `mv_20261220001445` 的本地粗剪产物。  
+    - `hybrid prepare --title 001你永远不可能准备好一切 --work 工作\001你永远不可能准备好一切 --material 素材\... --input <G原片> --script <G文稿>`：本地副本 + G `视频原素材\<片名>\` 底档 + `脚本.md` 快照；`prepare.json` 登记无待备份。  
+    - `jianqi --input <本地副本> --out <工作> --dry`：115.2s；Qwen 本地听写 113.4s，62 段 / 1684 字级时间戳，565 词块；能量吸附 45 段，删 4 处语气词（嘛/呃/啊/啊，0.9s），长停顿压缩 30 处省 9.1s，原片 371.9s → 规划 342.9s；产出 `cuts.json` / `asr.json` / `subs-draft.srt`（139 条）。  
+    - 人校：备份 `subs-draft.qwen-original.srt`，改 16 处错字/重复/同音词（如“仙女预期→先入预期”“那那怎样→那又怎样”“减的还不够→减得还不够”等），只改文字，139 条时间码与条数前后一致。`hybrid script --work` 产出 `脚本对照.md`：1/22 句对得上、漏说 21、多说 63——这份 `文稿` 是早先草稿，与本次真实口播内容差异大，只作可选报告，不按它删改。  
+21. **真实 build 发现并修复 0.12.27 分页变化**：第一次 `build` 导入 139 条、回读只拿到 50 条并告警；只读探测确认 `read_captions` 新返回 `page:{offset,limit:50,total:139,hasMore:true,nextOffset:50}`，请求 `limit=500` 也只给 100、`nextOffset=97`。新增 `chatcut-paginate.mjs` 的 `readAllCaptions`（按 `nextOffset` 翻页 + 按 id 去重，兼容旧版无 page 全量返回；游标不前进报错），桥 `build` 改用；`tests\test-caption-pagination.mjs` 离线 PASS（50+50+39 三页、旧版全量、游标卡死、缺参数）。`build --new` 重建：项目 `3af988...`，45 clips，字幕 imported 139 = readback 139（2 页），积分 3→3；首次探测挂脚本在 `chatcut-mcp.mjs` 超时清树修复后正常 9.2s。  
+22. **真实 finish 导出**：`chatcut-bridge finish --work` 186.2s，exit 0；ChatCut 0.12.27 本地导出，`exportSource=chatcut-local-export`、`exportTaskId=0ce0addb-882c-4f1e-a16e-be4a16b57c2a`，`creditsBefore=3=creditsAfter`；自动 adopt/归档/verify：`route=chatcut-main`、`version=1`、`archiveStatus=archived`、`verified=true`、errors/warnings 空。独立再跑 `hybrid verify` exit 0。  
+    - 成片：`final-v1.mp4` = 538,348,363 字节，342.975967s，1080×1906，29.97fps（10279 帧），H.264 12.56Mbps，AAC 48kHz mono；G 归档 `成品\001你永远不可能准备好一切\001你永远不可能准备好一切-v1.mp4` 与同版 `-v1-交付说明.md`（SHA-256 与本地一致 `EAB88657…`）。  
+    - 抽帧 QC（1s/15s/171s/330s）实际看过：竖屏画面正常、白色居中字幕正常显示；默认内置字幕样式，未做额外 ChatCut 样式/音乐/包装。部分字幕因气口切点把词拆到相邻条（如“第/一条”），属于初稿切点粒度；这版用于流程验收，没有手工重排时间码。  
+    - `交付说明.md`：删 4 处语气词、长停顿 30 处；一些说明字段（如源 fps 显示 `?fps`、体积 MiB 写 MB、渲染参数为默认推断）是旧交付模板文案，不影响验收，可作为后续小优化。  
+23. **基线晋升与现场状态**：0.12.27 / MCP 0.2.0 / 105 工具完成真实 build+finish+verify 后，`chatcut-compat.json` 的 tested 基线由 0.12.23 升到 0.12.27，live `doctor` 现在 `tested`。`D:\ChatCut-backup-0.12.23` 回滚底档仍保留；第一次分页误读的重复测试项目 `d2291ef5-…` 已用 `delete_project` 删除（返回 `project-deleted`），正式项目为 `3af988…`。  
+
 ## v1.4.0 下载可靠性回归
 
 15. **下载工具离线测试**：`powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-download-utils.ps1` 通过——有效 zip 可读；坏包/截断包被拒；有效缓存不重复下载；损坏缓存自动删除并重下一次；缺失缓存下载一次并校验。  

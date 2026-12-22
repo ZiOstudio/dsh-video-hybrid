@@ -8,13 +8,13 @@ ChatCut Desktop 会自动更新。本套件不改它的更新设置，但会把�
 
 每次运行 `chatcut-bridge.mjs build / finish / dual`，在创建项目、上传、导出之前，会先做 `chatcut-compat.mjs`：
 
-1. 从 `%APPDATA%\ChatCut\chatcut-mcp.cmd` 读当前 **ChatCut 应用版本**（例如 `0.12.23`）。
+1. 从 `%APPDATA%\ChatCut\chatcut-mcp.cmd` 读当前 **ChatCut 应用版本**（当前实测基线 `0.12.27`）。
 2. 启动本地 MCP，`initialize` 后 `tools/list` 检查 **12 个必需工具**是否都在：
    `create_project / push_asset / edit_item / edit_captions / read_captions / read_project / manage_timelines / edit_track / analyze_multicam_sync / export / track_progress / read_billing`
 3. 调两个只读探针（不花积分、不上传素材）：
    - `read_billing`：必须返回对象且有数值 `availableCredits`（积分前后核对靠它）；
    - `list_projects`：必须返回含 `projects` 数组的对象。
-4. 对照 `tools/video/chatcut-compat.json` 里本版本实测过的记录（`0.12.23` / MCP `0.2.0` / 102 工具），给出三种结果：
+4. 对照 `tools/video/chatcut-compat.json` 里本版本实测过的记录（`0.12.27` / MCP `0.2.0` / 105 工具），给出三种结果：
 
 | verdict | 含义 | 套件行为 |
 |---|---|---|
@@ -49,3 +49,7 @@ ChatCut 更新常常是加工具、改 UI，不影响我们用到的 12 个工�
 - 不自动升级/降级 ChatCut，不改它的更新渠道或设置。
 - 不自动上传错误日志、素材或账号信息。
 - 不保证 `untested-version` 的小众功能一定完全兼容；它表示“核心必需接口过检”，最终以一条真实小样导出为准。
+
+## 0.12.27 实测遇到过的一处真实变化：字幕回读分页
+
+`read_captions` 在 0.12.27 不再一次返回全部卡片：默认 `limit=50`，请求更大也只给 100 条，并返回 `page: {offset, limit, returned, total, hasMore, nextOffset}`。旧桥只读第一页，把一个 139 条字幕的项目误报成“读回 50 条”。现在 `chatcut-paginate.mjs` 的 `readAllCaptions` 会按 `nextOffset` 翻完（同时兼容没有 `page` 的旧版一次全量返回），回读 139 条与导入一致；离线测试覆盖 50/50/39 三页、旧版全量、游标卡死报错。**探针能发现必需工具还在、账单/项目接口正常，但发现不了某个工具的分页行为变化——所以 `untested-version` 仍要跑一条真实小样。**

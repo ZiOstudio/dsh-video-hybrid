@@ -25,6 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createChatCut, extractJson } from './chatcut-mcp.mjs'
 import { inspectChatCut, compatEvidence } from './chatcut-compat.mjs'
+import { readAllCaptions } from './chatcut-paginate.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 let ccCompat = null
@@ -180,13 +181,13 @@ async function doBuild(cc) {
       projectId, timelineId, action: 'import_subtitles', subtitleContent: '@' + srtFile,
       json: JSON.stringify({ format: 'srt' }),
     })
-    const rc = await toolOrThrow(cc, 'read_captions', { projectId, timelineId })
+    const rc = await readAllCaptions(cc, { projectId, timelineId })
     capInfo = {
-      srt: srtFile, imported: imp.cardCount ?? cues, cardCount: (rc.cards || []).length,
+      srt: srtFile, imported: imp.cardCount ?? cues, cardCount: rc.cards.length,
       captionsItemId: imp.captionsItemId || rc.captionsItemId, trackIds: imp.trackIds || [],
-      revision: rc.revision || imp.revision,
+      revision: rc.revision || imp.revision, readPages: rc.pages,
     }
-    if (capInfo.cardCount !== cues) log(`⚠ 字幕条数不一致：SRT ${cues} 条，ChatCut 读回 ${capInfo.cardCount} 条`)
+    if (capInfo.cardCount !== cues || (rc.total && rc.total !== capInfo.cardCount)) log(`⚠ 字幕条数不一致：SRT ${cues} 条，ChatCut 读回 ${capInfo.cardCount} 条`)
   }
 
   // 读回核对
