@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "dsh-video-hybrid",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "supportedOs": {
     "family": "Windows 10 / Windows 11",
     "architecture": "x64",
@@ -25,9 +25,9 @@
   "software": {
     "prerequisites": ["ChatCut Desktop（登录免费账号）"],
     "agent": "任何能在本机读写文件并执行 PowerShell/终端命令的 Agent：DSH、Codex、Claude Code、WorkBuddy、Cursor、Copilot、Gemini CLI、OpenCode 等；不要求 DSH。豆包工作等没有标准 Skill 目录的 Agent，只要能读写工作区并运行命令，让它先读工作区 AGENTS.md 与技能文件即可。纯网页聊天、不能访问本地文件或执行命令的 AI 不能自动剪。",
-    "installerPrepares": ["Node.js 22+（已有可用则复用，缺失/过旧才下载便携版）", "ffmpeg + ffprobe 带 libass 完整版（已有可用则复用，缺失才下载）", "默认推荐 Qwen3-ASR-1.7B + ForcedAligner-0.6B 运行时与模型（已有完整兼容同款、或已有可用 whisper.cpp / faster-whisper 则复用不下载；一个可用听写引擎都没有才下载默认千问）"],
+    "installerPrepares": ["Node.js 22+（已有可用则复用，缺失/过旧才下载便携版）", "ffmpeg + ffprobe 带 libass 完整版（已有可用则复用，缺失才下载）", "已有任一可用本地听写引擎直接复用；都没有时按硬件推荐轻量 whisper.cpp（低配 base≈57MB / 16GB small≈181MB / 32GB+多核 large-v3-turbo≈547MB）；千问仅在已有同款或显式 -AsrPreset qwen3 时使用/下载（约2.3GB）"],
     "chatcutFirstGate": "预检先只读检查 ChatCut -ChatCutOnly；没就绪先停，安装器也会在复制/下载前再次确认 ChatCut 启动器。",
-    "asrEngines": ["qwen3 (默认)", "whisper-cpp (复用已有; token 级或段级降级)", "faster-whisper (复用已有 Python 包 + 本地 CTranslate2 模型; word_timestamps)"], "asrEnv": "VIDEO_HYBRID_ASR_ENGINE / VIDEO_HYBRID_WHISPER_CPP_BIN|MODEL / VIDEO_HYBRID_FASTER_WHISPER_PYTHON|MODEL|DEVICE; 缺任何可用本地引擎直接报错，不回退 ChatCut 转录", "reusePolicy": "Node 22+ PATH/-NodeExe；ffmpeg+ffprobe PATH/DSH_FFMPEG_PATH+DSH_FFPROBE_PATH/旧config/-FfmpegBin（需带libass）；同款 Qwen3-ASR-Transcribe exe+6模型文件（旧 config/安装目标 deps/默认 LOCALAPPDATA 的 video-hybrid deps/VIDEO_HYBRID_QWEN_ROOT|EXE/-QwenSourceDir）。其他 ASR 模型需适配器，不能直接替换。",
+    "modelRecommendation": "check-machine.ps1 根据内存/CPU核数输出 modelRecommendation{tier,preset,downloadMB,modelUrl,runtimeUrl,reason,alternatives}；安装器 -AsrPreset auto|base|small|large-v3-turbo|qwen3", "asrEngines": ["qwen3 (已有/显式)", "whisper-cpp (复用已有; token 级或段级降级)", "faster-whisper (复用已有 Python 包 + 本地 CTranslate2 模型; word_timestamps)"], "asrEnv": "VIDEO_HYBRID_ASR_ENGINE / VIDEO_HYBRID_WHISPER_CPP_BIN|MODEL / VIDEO_HYBRID_FASTER_WHISPER_PYTHON|MODEL|DEVICE; 缺任何可用本地引擎直接报错，不回退 ChatCut 转录", "reusePolicy": "Node 22+ PATH/-NodeExe；ffmpeg+ffprobe PATH/DSH_FFMPEG_PATH+DSH_FFPROBE_PATH/旧config/-FfmpegBin（需带libass）；同款 Qwen3-ASR-Transcribe exe+6模型文件（旧 config/安装目标 deps/默认 LOCALAPPDATA 的 video-hybrid deps/VIDEO_HYBRID_QWEN_ROOT|EXE/-QwenSourceDir）。其他 ASR 模型需适配器，不能直接替换。",
     "downloadBytesApprox": 2300000000
   },
   "verdicts": {

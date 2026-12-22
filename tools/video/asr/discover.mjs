@@ -88,7 +88,7 @@ function inspectQwen({ env, cfg, opts }) {
       return { id: 'qwen3', label: 'Qwen3-ASR-1.7B + ForcedAligner-0.6B', available: true, kind: 'local-runtime', exe: p.exe, modelDir: p.modelDir, device, capability: 'word-timestamp + aligner（已验证默认方案）', reason: '', detail: `${p.exe}` }
     }
   }
-  return { id: 'qwen3', label: 'Qwen3-ASR-1.7B + ForcedAligner-0.6B', available: false, kind: 'local-runtime', capability: 'word-timestamp + aligner（已验证默认方案）', reason: firstExe ? `找到 transcribe.exe 但模型文件不全：${firstExe}` : '未找到千问运行时/模型（安装器默认下载项）' }
+  return { id: 'qwen3', label: 'Qwen3-ASR-1.7B + ForcedAligner-0.6B', available: false, kind: 'local-runtime', capability: 'word-timestamp + aligner（已验证默认方案）', reason: firstExe ? `找到 transcribe.exe 但模型文件不全：${firstExe}` : '未找到千问运行时/模型（已有同款则复用；仅显式选 qwen3 才下载）' }
 }
 
 const WHISPER_BINS = ['whisper-cli.exe', 'whisper-cli', 'whisper-cpp.exe', 'whisper-cpp']

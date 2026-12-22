@@ -7,9 +7,10 @@
   [string]$ArchiveRoot = '',
   [string]$FfmpegBin = '',
   [string]$QwenSourceDir = '',
-  [string]$NodeExe = '',
-  [string]$QwenDevice = '',
-  [string[]]$Agents = @('auto'),
+[string]$NodeExe = '',
+[string]$QwenDevice = '',
+[string]$AsrPreset = '',
+[string[]]$Agents = @('auto'),
   [switch]$Force,
   [switch]$CheckOnly,
   [switch]$Json
@@ -51,6 +52,8 @@ try {
   }
   $QwenDevice = $QwenDevice.ToLower()
   if ($QwenDevice -notin @('auto', 'cpu', 'gpu')) { Fail "-QwenDevice 只能是 auto / cpu / gpu；收到：$QwenDevice" }
+  $asrPresetReq = if ($AsrPreset) { $AsrPreset.Trim().ToLower() } else { 'auto' }
+  if ($asrPresetReq -notin @('auto', 'base', 'small', 'large-v3-turbo', 'qwen3')) { Fail "-AsrPreset 只能是 auto / base / small / large-v3-turbo / qwen3；收到：$AsrPreset" }
   $req = Get-Content -LiteralPath (Join-Path $repoRoot 'requirements\hardware.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $precheck = & (Join-Path $PSScriptRoot 'check-machine.ps1') -InstallPath $InstallRoot -Json | ConvertFrom-Json
   if (-not $precheck.canInstall) { Fail(($precheck.blockers -join '；') + '（先解决硬件/系统问题再安装）') }
@@ -251,6 +254,42 @@ try {
   if ($usingOtherAsr) {
     Say "复用已有本地听写引擎：$($selectedEngine.label)（$($selectedEngine.detail)）；不下载默认千问模型"
   }
+  # 没有现成引擎时：按 check-machine 的硬件推荐下载轻量 whisper.cpp（低配 base/均衡 small/高配 large-v3-turbo），不再默认下千问 2.3GB；显式 -AsrPreset qwen3 才走千问。
+  if (-not $usingOtherAsr -and -not $qwenExe -and $asrPresetReq -ne 'qwen3') {
+    $chosenPreset = if ($asrPresetReq -ne 'auto') { $asrPresetReq } else { [string]$precheck.modelRecommendation.preset }
+    $wmap = @{
+      'base' = @{ file = 'ggml-base-q5_1.bin'; url = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin'; mb = 57; minBytes = 50000000 }
+      'small' = @{ file = 'ggml-small-q5_1.bin'; url = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin'; mb = 181; minBytes = 180000000 }
+      'large-v3-turbo' = @{ file = 'ggml-large-v3-turbo-q5_0.bin'; url = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin'; mb = 547; minBytes = 550000000 }
+    }
+    if (-not $wmap.ContainsKey($chosenPreset)) { Fail "不认识的 whisper.cpp 模型档位：$chosenPreset（可选 base / small / large-v3-turbo / qwen3）" }
+    $wm = $wmap[$chosenPreset]
+    Say "未发现可用本地听写引擎；按本机配置推荐 whisper.cpp + $($wm.file)（约 $($wm.mb) MB，不再默认下载千问 2.3GB）…"
+    $wtmp = Join-Path $env:TEMP ("vh-whisper-" + [guid]::NewGuid().ToString('N'))
+    Ensure-Dir $wtmp
+    try {
+      $wzip = Join-Path $wtmp 'whisper-bin-x64.zip'
+      Download-To 'https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip' $wzip
+      $wx = Join-Path $wtmp 'runtime'
+      Expand-Zip $wzip $wx
+      $wcli = Get-ChildItem -LiteralPath $wx -Recurse -Filter 'whisper-cli.exe' | Select-Object -First 1
+      if (-not $wcli) { $wcli = Get-ChildItem -LiteralPath $wx -Recurse -Filter 'main.exe' | Select-Object -First 1 }
+      if (-not $wcli) { Fail 'whisper.cpp 压缩包解压后找不到 whisper-cli.exe / main.exe' }
+      $binDst = Join-Path $InstallRoot 'deps\whisper-cpp\bin'
+      Ensure-Dir $binDst
+      Copy-Item -Path (Join-Path $wcli.DirectoryName '*') -Destination $binDst -Recurse -Force
+      $modelDstDir = Join-Path $InstallRoot 'models\whisper-cpp'
+      Ensure-Dir $modelDstDir
+      $modelDst = Join-Path $modelDstDir $wm.file
+      Download-To $wm.url $modelDst
+      $gotLen = (Get-Item -LiteralPath $modelDst).Length
+      if ($gotLen -lt $wm.minBytes) { Remove-Item -LiteralPath $modelDst -Force -ErrorAction SilentlyContinue; Fail "whisper.cpp 模型下载不完整：$gotLen 字节（预期约 $($wm.mb) MB）：$($wm.url)" }
+      $wf = Join-Path $binDst $wcli.Name
+      $selectedEngine = [pscustomobject]@{ id = 'whisper-cpp'; label = "whisper.cpp + $($wm.file)"; detail = "$wf + $modelDst"; exe = $wf; model = $modelDst; available = $true }
+      $usingOtherAsr = $true
+      Say "已安装推荐听写引擎：whisper.cpp（$wf） + 模型（$modelDst，$([math]::Round($gotLen / 1MB, 1)) MB）"
+    } finally { Remove-Item -LiteralPath $wtmp -Recurse -Force -ErrorAction SilentlyContinue }
+  }
   if (-not $usingOtherAsr -and -not $qwenExe) {
     Say '下载 Qwen3-ASR-1.7B + ForcedAligner 模型与预编译运行时（约 2.3GB，请耐心等）…'
     $dl = Join-Path $InstallRoot 'deps\_downloads'
@@ -328,7 +367,7 @@ try {
   if (-not (Test-Path -LiteralPath $skillSrc)) { $skillSrc = Join-Path $repoRoot 'skills\video-hybrid\SKILL.md' }
   $verFile = Join-Path $InstallRoot 'VERSION'
   if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $repoRoot 'VERSION' }
-  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.8.0' }
+  $kitVersion = if (Test-Path -LiteralPath $verFile) { ([IO.File]::ReadAllText($verFile, $utf8NoBom)).Trim() } else { '1.9.0' }
   $skillText = [IO.File]::ReadAllText($skillSrc, $utf8NoBom)
   $skillText = $skillText.Replace('{{NODE_EXE}}', $node).Replace('{{TOOLS_DIR}}', $toolsDir).Replace('{{ARCHIVE_ROOT}}', $config.archiveRoot).Replace('{{WORKSPACE}}', [IO.Path]::GetFullPath($Workspace)).Replace('{{VERSION}}', $kitVersion)
   # 通用入口：DSH、Codex、Cursor、Copilot、Gemini CLI、OpenCode 等共用 ~/.agents/skills

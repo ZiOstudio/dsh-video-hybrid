@@ -59,17 +59,22 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - 不适用：纯切片（AutoClip/HotClip 的活）、付费 AI 生成（视频/图片/数字人/配音/音乐/翻译）——不做。
 - 听到「剪一下 / 剪辑一下 / 粗剪一下 / 帮我剪一下」直接开跑，不问流程：`ffprobe` 报素材 → 落素材 → 本地 `jianqi` → 可选 `takes`/`script` → 字幕人校 → `build` → ChatCut 调样式/包装（或交回用户）→ `finish` → 归档。
 
+## 模型推荐（v1.9，强制遵守）
+
+- **先复用，后推荐**：有人电脑已有可用本地听写引擎（千问/whisper.cpp/faster-whisper）就用现成的，不再下载模型。一个都没有时，不许张口默认千问：先让 `check-machine.ps1 -Json` 看 `modelRecommendation`（按内存与物理核数：低配 `base`≈57MB；≥16GB且≥6核 `small`≈181MB；≥32GB且≥12核 `large-v3-turbo`≈547MB；运行时约9MB）。安装器 `-AsrPreset auto` 会自动按推荐下载轻量 whisper.cpp；用户想用千问或其它档位才显式传 `-AsrPreset qwen3|base|small|large-v3-turbo`。
+- 预检必须先报 `existingEngines` 与 `modelRecommendation`；别在低配机硬推 2.3GB 千问，也别在已有可用模型时重复下载。其他未适配引擎不冒充可用。
+
 ## 本地听写引擎适配层（v1.8，强制遵守）
 
 - 目标不是绑定千问，而是**不花 ChatCut 5 小时免费转录也能拿到本地字幕初稿+切点**。`tools/video/asr/` 自动盘点：①千问（同款完整运行时+6模型即可复用）②whisper.cpp（已有 whisper-cli/whisper-cpp + ggml/whisper `.bin/.gguf`）③faster-whisper（已有 Python 包+本地 `model.bin` 模型目录）。优先级 `qwen3 → whisper-cpp → faster-whisper`，可用 `VIDEO_HYBRID_ASR_ENGINE` / `--engine` 指定。
-- 可复用路径：千问旧配置/安装 deps/`VIDEO_HYBRID_QWEN_ROOT|EXE`/`-QwenSourceDir`；whisper.cpp `VIDEO_HYBRID_WHISPER_CPP_BIN`+`VIDEO_HYBRID_WHISPER_CPP_MODEL`（PATH/常见缓存也自动找）；faster-whisper `VIDEO_HYBRID_FASTER_WHISPER_PYTHON`+`VIDEO_HYBRID_FASTER_WHISPER_MODEL`。**不 pip install、不下载 Whisper 模型、不移动/删除已有模型**。
+- 可复用路径：千问旧配置/安装 deps/`VIDEO_HYBRID_QWEN_ROOT|EXE`/`-QwenSourceDir`；whisper.cpp `VIDEO_HYBRID_WHISPER_CPP_BIN`+`VIDEO_HYBRID_WHISPER_CPP_MODEL`（PATH/常见缓存也自动找）；faster-whisper `VIDEO_HYBRID_FASTER_WHISPER_PYTHON`+`VIDEO_HYBRID_FASTER_WHISPER_MODEL`。**复用已有引擎阶段不 pip install、不下载模型、不移动/删除已有模型**；只有本机一个可用引擎都没有时，安装器才按硬件推荐下载轻量 whisper.cpp 运行时+模型到自己的 deps（默认不再下千问）。
 - 统一输出 `asr.json`：provider + capabilities + segments[].words[]；词级可用走完整档，只有段级时间标 `wordTimestamps=false` 降级并告警（切点精度降低），无任何有效时间戳报错。`cuts.json` 记录 `asrEngine/asrProvider/asrCapabilities`，交付时如实说明。
 - 只读体检：`node tools\video\asr\discover.mjs --json`；`doctor` 检查任一兼容引擎可用，不强制千问。没有可用引擎就直接报错停止，题目是本地听写，**绝不触发或退回 ChatCut 转录**。其他非适配模型不冒充可用。
 
 ## 工具（本机 `{{TOOLS_DIR}}`）
 
 - `hybrid.mjs`：本地编排 `prepare / verify / takes / script / adopt / sync-output`；本地兜底 `draft / full`（**仅兜底，不默认走**）。无 `master`、无 `apply`、无 `watch`。`verify` 是只读交付门禁。
-- `jianqi.mjs`：**唯一听写路线**。由 `asr/` 适配层自动挑选本机已可用的本地引擎：默认 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**；已有 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时直接复用，不强制下千问；三者都没有就报错停下，**绝不回退 ChatCut 转录**。可用 `--engine auto|qwen3|whisper-cpp|faster-whisper` 指定。拿到统一字/词时间戳后按标点停顿 + 波形能量吸附切气口，产出 `cuts.json`、`asr.json`（记 `asrProvider`/`asrCapabilities`）、`subs-draft.srt`（已有人工版不覆盖，`--reset-subs` 才重出）。
+- `jianqi.mjs`：**唯一听写路线**。由 `asr/` 适配层自动挑选本机已可用的本地引擎：千问 / **whisper.cpp** / **faster-whisper** 任一模型齐全就复用；都没有时安装器按硬件推荐轻量 whisper.cpp（v1.9，不再默认千问）；运行时无可用引擎就报错停下，**绝不回退 ChatCut 转录**。可用 `--engine auto|qwen3|whisper-cpp|faster-whisper` 指定。拿到统一字/词时间戳后按标点停顿 + 波形能量吸附切气口，产出 `cuts.json`、`asr.json`（记 `asrProvider`/`asrCapabilities`）、`subs-draft.srt`（已有人工版不覆盖，`--reset-subs` 才重出）。
 - `audio-edit.mjs`：能量包络 + 停顿预算表（被 jianqi/takes 共用）。
 - `takes.mjs`：五信号挑 Take 候选（只出候选不自动删）；`script.mjs`：脚本对照（漏说/重说/多说）。
 - `qwen-video-asr.mjs` + `asr/`：本地听写适配层。`asr/discover.mjs` 只读盘点已有引擎/模型；`contract.mjs` 统一输出与校验；`index.mjs` 选择并调用 qwen3 / whisper-cpp / faster-whisper。段级时间戳引擎自动降级并标记，无可用引擎直接失败；不消耗 ChatCut 转录。
@@ -208,7 +213,7 @@ description: 混合剪辑流水线（Windows 剪辑任务唯一入口，交付�
 - **永远从原片重渲**，不在 `final-vN.mp4` 上二次编辑；ChatCut 主台进的是原片（双机位是合成母版）。
 - **素材进 ChatCut 只走 `build` 或 `dual`**，都带 `skipTranscription: true`；禁止手动拖原片进 ChatCut（除非确认不会触发自动转录）。
 - **ChatCut 点数零消耗**：红线见上；默认只允许 Desktop 本地导出 ≤1080p 无水印。默认仍是 ChatCut Desktop 本地导出 1080p、接受 1080p 成片；`finish`/`dual` 的 `--resolution` 硬锁只放行 `480p/720p/1080p`（只可降档），传 `4K`/`native`/其它值直接报错退出、不调用 ChatCut 导出。
-- **听写只听本地 `jianqi`**，默认推荐 **Qwen3-ASR-1.7B + ForcedAligner-0.6B**；已有兼容的 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时由 `asr/` 复用，不强制下千问；三者都没可用就报错停，**ChatCut 转录彻底不用、绝不回退消耗 5 小时额度**；停顿预算逗号 0.40 / 句号 0.55 / 换段 0.70 / 口癖拼接 0.04 秒（不许一律压 0.25s）；素材没标点先补标点再剪；切点以波形能量吸附为准，不吃字头。首次产出 `subs-draft.srt`，已有则保留人工版。
+- **听写只听本地 `jianqi`**：电脑已有千问 / **whisper.cpp** / **faster-whisper** 任一兼容引擎且模型齐全就直接复用；没有现成引擎时安装器按硬件推荐轻量 whisper.cpp（低配 base≈57MB / 16GB small≈181MB / ≥32GB且≥12核 large-v3-turbo≈547MB），**不再默认推荐/下载千问**，千问只在已有同款或显式 `-AsrPreset qwen3` 时用。三者都没可用就报错停，**ChatCut 转录彻底不用、绝不回退消耗 5 小时额度**；停顿预算逗号 0.40 / 句号 0.55 / 换段 0.70 / 口癖拼接 0.04 秒（不许一律压 0.25s）；素材没标点先补标点再剪；切点以波形能量吸附为准，不吃字头。首次产出 `subs-draft.srt`，已有则保留人工版。
 - **字幕一定人过一遍**：本地听写（任何模型，千问/Whisper 等）都可能把专有名词/新英文词听错（ZiO、哔哩哔哩 Toy、饮食模拟…）；先改 `subs-draft.srt` 再进 ChatCut。
 - **挑 Take 只出候选，不自动删**；用户点头才算数。
 - **没有审阅页/feedback/apply/watch**；改版链条 = ChatCut 改 → ChatCut 重新本地导出（重跑 `finish` 触发）→ finish 收尾 → 归档，`vN` 递增。

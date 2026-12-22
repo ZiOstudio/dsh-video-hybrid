@@ -141,6 +141,39 @@ if ($gpus.Count -gt 0) {
   Add-Check 'gpu' $gpuState '显卡（可选）' $gpuDetail
 }
 
+# 没有现成听写引擎时，按本机 CPU/内存挑轻量档：不默认推荐千问，不再让低配机先下 2.3GB。
+$recTier = 'lite'; $recPreset = 'base'; $recModel = 'ggml-base-q5_1.bin'; $recBytes = 59707625; $recMB = 57; $recFile = 'ggml-base-q5_1.bin'
+$recReason = "内存 $ramGB GB / $cores 核：低配或轻量档，推荐 whisper.cpp base q5_1（约 $recMB MB），先保证能跑；校对后再换大模型。"
+if ($ramGB -ge 32 -and $cores -ge 12) {
+  $recTier = 'performance'; $recPreset = 'large-v3-turbo'; $recFile = 'ggml-large-v3-turbo-q5_0.bin'; $recBytes = 574041195; $recMB = 547
+  $recReason = "内存 $ramGB GB / $cores 核：高配档，推荐 whisper.cpp large-v3-turbo q5_0（约 $recMB MB），质量更好（CPU 听写会比小模型慢）。"
+} elseif ($ramGB -ge 16 -and $cores -ge 6) {
+  $recTier = 'balanced'; $recPreset = 'small'; $recFile = 'ggml-small-q5_1.bin'; $recBytes = 190085487; $recMB = 181
+  $recReason = "内存 $ramGB GB / $cores 核：均衡档，推荐 whisper.cpp small q5_1（约 $recMB MB），比 base 更准、比 large 更轻。"
+}
+$recModel = $recFile
+$modelRecommendation = [ordered]@{
+  tier = $recTier
+  engine = 'whisper-cpp'
+  preset = $recPreset
+  label = "whisper.cpp + $recFile"
+  downloadMB = $recMB
+  modelFile = $recFile
+  modelBytes = $recBytes
+  modelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$recFile"
+  runtimeRelease = 'b5907'
+  runtimeUrl = 'https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip'
+  runtimeMB = 9
+  reason = $recReason
+  note = '没有现成可用引擎时才推荐下载；已有千问/whisper.cpp/faster-whisper 直接复用。若想用千问或指定其它档位，安装时可传 -AsrPreset qwen3|base|small|large-v3-turbo。'
+  alternatives = @(
+    [ordered]@{ preset = 'base'; label = 'whisper.cpp base q5_1'; downloadMB = 57; fit = '低配/8GB 可跑，中文初稿较基础' },
+    [ordered]@{ preset = 'small'; label = 'whisper.cpp small q5_1'; downloadMB = 181; fit = '16GB 日常均衡' },
+    [ordered]@{ preset = 'large-v3-turbo'; label = 'whisper.cpp large-v3-turbo q5_0'; downloadMB = 547; fit = '32GB+ 多核，质量更好但更慢' },
+    [ordered]@{ preset = 'qwen3'; label = 'Qwen3-ASR-1.7B + ForcedAligner'; downloadMB = 2300; fit = '已装过同款可复用；或显式要求千问（较吃内存/显存，但与实测基线一致）' }
+  )
+}
+
 $nodeCmd = Get-CmdPath 'node'
 $nodeCandidates = @()
 if ($nodeCmd) { $nodeCandidates += $nodeCmd }
@@ -202,12 +235,12 @@ if ($asrDiscovery) {
     Add-Check 'asr' 'pass' '本地听写引擎' "已有可用引擎：$availNames；本次会选 $pickDetail，可复用不重下（不需要千问也可用）"
   } else {
     $engineReasons = ($asrDiscovery.engines | ForEach-Object { "$($_.id)：$($_.reason)" }) -join '；'
-    Add-Check 'asr' 'installable' '本地听写引擎' "未检测到可用本地听写引擎（$engineReasons）；安装器会下载默认 Qwen3-ASR 约 2.3GB；已有兼容引擎/模型可配置后复用"
+    Add-Check 'asr' 'installable' '本地听写引擎' "未检测到可用本地听写引擎（$engineReasons）；按本机配置推荐 $($modelRecommendation.label)（约 $($recMB) MB）；安装器默认装这个轻量推荐，不再默认下千问 2.3GB；也可显式 -AsrPreset qwen3"
   }
 } elseif ($nodePath) {
   Add-Check 'asr' 'info' '本地听写引擎' '未找到 tools\video\asr\discover.mjs（仓库不完整？）；安装器会重新探测'
 } else {
-  Add-Check 'asr' 'info' '本地听写引擎' '需要 Node 22+ 才能探测已有千问/whisper.cpp/faster-whisper；安装器先准备 Node，再探测，有可用引擎就不下默认模型'
+  Add-Check 'asr' 'info' '本地听写引擎' "需要 Node 22+ 才能探测已有千问/whisper.cpp/faster-whisper；若都没有，按硬件推荐 $($modelRecommendation.label)（约 $($recMB) MB）"
 }
 
 $dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $env:USERPROFILE '.dsh' }
@@ -244,7 +277,7 @@ elseif ($verdict -eq 'limited') { [void]$next.Add('硬件可以尝试安装，�
 elseif ($chatcut.ready) { [void]$next.Add('硬件达到承诺线，可以运行仓库里的 scripts\install.ps1 安装。') }
 else { [void]$next.Add('硬件检测已完成；先安装/登录 ChatCut Desktop，就绪后再运行 install.ps1。') }
 foreach ($p in $prereq) { if ($p.id -ne 'chatcut') { [void]$next.Add("先处理前置条件：$($p.label)：$($p.detail)") } }
-if ($installable.Count -gt 0 -and $chatcut.ready) { [void]$next.Add('安装器会自动准备：' + (($installable | ForEach-Object { $_.label }) -join '、') + '（已存在的兼容依赖会复用不重下；缺的才联网下载，完整约 2.3GB）') }
+if ($installable.Count -gt 0 -and $chatcut.ready) { [void]$next.Add('安装器会自动准备：' + (($installable | ForEach-Object { $_.label }) -join '、') + "（已存在的兼容依赖会复用不重下；听写引擎缺省按本机配置推荐 $($modelRecommendation.label) 约 $recMB MB，只有你显式选 qwen3 才下约 2.3GB）") }
 if ($verdict -ne 'unsupported' -and $chatcut.ready) { [void]$next.Add('安装完成后运行 doctor.mjs 和小样听写，才能确认显卡加速与 ChatCut 真正可用。') }
 if ($verdict -ne 'unsupported' -and $chatcut.ready) { [void]$next.Add('宿主不限 DSH：Codex / Claude Code / WorkBuddy / 其他能读写本机文件并运行 PowerShell 的 Agent 都走同一套命令；豆包工作等没有标准 Skill 目录的，把工作区 AGENTS.md 和技能文件指给它读。') }
 
@@ -259,6 +292,7 @@ $report = [ordered]@{
   readyToInstall = (($verdict -ne 'unsupported') -and $chatcut.ready)
   chatcut = $chatcut
   existingEngines = if ($asrDiscovery) { @($asrDiscovery.engines) } else { @() }
+  modelRecommendation = $modelRecommendation
   hardware = [ordered]@{
     osCaption = $osCaption; osBuild = $osBuild; architecture = $archRaw; isArm = [bool]$isArm
     cpu = if ($cpu) { [string]$cpu.Name.Trim() } else { '' }; physicalCores = $cores; logicalProcessors = $logical

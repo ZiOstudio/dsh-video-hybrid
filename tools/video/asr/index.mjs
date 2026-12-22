@@ -31,7 +31,7 @@ export function transcribeAudio({ wav, outDir, engine = 'auto', device, language
   if (!info || !info.available) {
     const why = discovery.engines.map((e) => `${e.id}：${e.available ? '可用' : e.reason}`).join('；')
     const req = discovery.requested !== 'auto' ? `指定的听写引擎 ${discovery.requested} 不可用` : '本机没有检测到可用的本地听写引擎'
-    throw new Error(`${req}。${why}。请装任一兼容本地引擎（默认 Qwen3-ASR 约 2.3GB，重跑安装器自动准备；或 whisper.cpp / faster-whisper + 本地模型并配置路径）。不会退回 ChatCut 免费转录。`)
+    throw new Error(`${req}。${why}。请装任一兼容本地引擎：重跑安装器时若没有现成引擎，会按电脑配置推荐并准备轻量 whisper.cpp（base/small/large-v3-turbo）；也可显式 -AsrPreset qwen3（约2.3GB）或配置已有 whisper.cpp/faster-whisper。不会退回 ChatCut 免费转录。`)
   }
   const adapter = ADAPTERS[info.id]
   if (!adapter) throw new Error(`没有为听写引擎 ${info.id} 注册适配器`)

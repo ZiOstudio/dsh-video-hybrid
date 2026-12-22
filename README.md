@@ -1,7 +1,7 @@
 # Video Hybrid · Windows Agent 剪辑流水线
 
 > 仓库地址沿用 `dsh-video-hybrid`，但**从 v1.1.0 起不绑定 DSH**：DSH、Codex、Claude Code、WorkBuddy，以及任何能在 Windows 上读写本机文件并执行 PowerShell/终端命令的 Agent 都能用同一套工具。  
-> 当前版本 **v1.8.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
+> 当前版本 **v1.9.0**，仅支持 **Windows 10 / 11 x64**。ARM64 Windows、macOS、Linux 暂不支持。
 
 一套能直接用的免费剪辑流水线：Agent 负责留底、听写、切气口、出字幕初稿、送进 ChatCut、验收归档；ChatCut Desktop 负责画面/字幕样式/音乐包装，并**本地导出 1080p**。**ChatCut 点数零消耗：不买积分、不用内置 Agent 对话、不用 AI 生成、不用云导出。**
 
@@ -54,7 +54,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1
 | 硬盘 | 安装盘至少 **10GB 空余** | 模型+运行时约 2.3GB；素材、工作目录、成片另需空间 |
 | 显卡 | **不要求、不限品牌** | NVIDIA / AMD / Intel 通用（DirectML + Vulkan，**不装 CUDA**）；约 4GB 以上显存更快，没有或失败自动退 CPU |
 
-**本地听写不绑定某一个模型（v1.8）**：真正要解决的是「不花 ChatCut 那 5 小时免费转录，也能在本机拿到可校对字幕 + 切点」。默认推荐仍是 **Qwen3-ASR-1.7B + ForcedAligner-0.6B（int4，约 2.3GB）**；但电脑上已有 **whisper.cpp** 或 **faster-whisper** 且本地模型齐全时，适配层直接复用，**不再要求下载千问**。详见下文「本地听写引擎：谁能干活就用谁」。  
+**本地听写不绑定某一个模型（v1.8+；v1.9 硬件推荐）**：目标是「不花 ChatCut 5 小时免费转录，也能在本机拿到可校对字幕 + 切点」。电脑上已有任一听写引擎（千问 / whisper.cpp / faster-whisper）且模型齐全，直接用、不重下。**一个都没有时，不再默认推荐/下载千问**：预检先看内存与 CPU 核数，推荐轻量 whisper.cpp —— 低配 `base`（约57MB）、16GB 日常 `small`（约181MB）、32GB+且≥12核 `large-v3-turbo`（约547MB）；安装器默认准备推荐档。千问只在已有同款或显式 `-AsrPreset qwen3` 时使用/下载（约2.3GB）。  
 Qwen 的 `auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码 → 全 CPU`；AMD / NVIDIA / Intel / 无独显都按这套走。上游文档实测 CPU 模式 50 秒音频约 19.6 秒；本机 AMD RX 6750 GRE 12GB 实测 GPU 模式约 12.5 秒（含启动与对齐）。  
 **v1.1.0 起不含云端听写**：不用注册云账号、不用买 API、声音不上传；**缺本地引擎时直接报错，绝不回退去消耗 ChatCut 免费转录额度**。
 
@@ -65,7 +65,7 @@ Qwen 的 `auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码
 - 一个能读写本机文件并运行 PowerShell/终端命令的 **Agent**（DSH / Codex / Claude Code / WorkBuddy / 其他；DSH 不是必需）。
 - **ChatCut Desktop**：已安装、登录一个免费账号，正常启动过一次，生成 `%APPDATA%\ChatCut\chatcut-mcp.cmd`。
 - 网络（仅安装时下载依赖用）。装好后听写可离线本地使用（ChatCut 登录状态仍需有效）。
-- **不需要**自己装 Python、Node、ffmpeg、模型：安装器检测并准备缺失的 Node 22 / ffmpeg；本地听写引擎优先复用电脑已有的兼容引擎（千问 / whisper.cpp / faster-whisper），一个都没有时才默认装千问那套约 2.3GB。
+- **不需要**自己装 Python、Node、ffmpeg、模型：安装器检测并准备缺失的 Node 22 / ffmpeg；本地听写优先复用电脑已有的兼容引擎；一个都没有时按硬件推荐并下载轻量 whisper.cpp（57–547MB），不再默认下载千问 2.3GB（除非你显式选千问）。
 
 ### 已有依赖会不会重复下载？（v1.7）
 
@@ -75,7 +75,22 @@ Qwen 的 `auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码
 |---|---|---|
 | **Node.js 22+** | 必须（工具本身是 Node CLI；不是基座大模型） | 系统 PATH 已有 Node 22+ → 直接用；没有或低于 22 → 安装器下载便携 Node 到自己的 `deps\node`，不覆盖系统 Node。也可用 `-NodeExe` 指定。 |
 | **ffmpeg + ffprobe** | 功能上必须（抽音轨给听写、探测时长/帧率；本地兜底字幕还需要 libass） | 不是必须用我们下载的包。系统 PATH、`DSH_FFMPEG_PATH`/`DSH_FFPROBE_PATH`、旧 `config.json` 或 `-FfmpegBin` 已有带 libass 的完整构建 → 直接复用、不重下；完全没有，或只有缺 libass 的版本 → 才下载 gyan.dev essentials 到 `deps\ffmpeg`。 |
-| **本地听写引擎** | **至少要有一个可用**；不是必须千问 | v1.8 已适配三种，按此顺序自动选第一个可用的：① **Qwen3-ASR**；② **whisper.cpp**；③ **faster-whisper**。具体复用路径见下一节。 |
+| **本地听写引擎** | **至少要有一个可用**；不是必须千问 | v1.8 已适配三种：Qwen3-ASR / whisper.cpp / faster-whisper；已有哪个能用就用哪个（多个并存时兼容优先顺序 qwen3→whisper-cpp→faster-whisper）。**一个都没有时，v1.9 按硬件推荐并安装轻量 whisper.cpp，而不是默认千问。** 详见下一节。 |
+
+### 没有现成引擎时的硬件推荐（v1.9）
+
+预检 `check-machine.ps1` 输出 `modelRecommendation`（档位、模型、下载大小、理由、备选）和 `existingEngines[]`；有现成引擎时推荐栏不是下载指令，只是备选参考。默认推荐规则（以 `requirements/hardware.json` 为准，可按实际调）：
+
+| 本机配置 | 推荐默认下载 | 大约下载 | 说明 |
+|---|---|---|---|
+| 8GB 内存 / 低配或核数少 | whisper.cpp `base` q5_1 | 模型 57MB + 运行时 9MB | 先保证能跑，中文初稿基础，靠人校 |
+| ≥16GB 内存 且 ≥6 核 | whisper.cpp `small` q5_1 | 模型 181MB + 运行时 9MB | 日常均衡档，质量好于 base、比 large 轻 |
+| ≥32GB 内存 且 ≥12 核 | whisper.cpp `large-v3-turbo` q5_0 | 模型 547MB + 运行时 9MB | 性能档质量更好，CPU 听写较慢 |
+| 已有同款千问或显式指定 | qwen3（已有复用不下载）；显式 `-AsrPreset qwen3` 才下载 | 约 2.3GB | 与原实测基线一致；不是自动推荐项 |
+
+- **覆盖推荐**：安装器 `-AsrPreset auto|base|small|large-v3-turbo|qwen3`；默认 `auto` 用硬件推荐。已有引擎永远优先复用，`-AsrPreset` 只影响“什么都没有要下载”时选哪档。
+- **whisper.cpp 下载源**：运行时取自 ggml-org/whisper.cpp release `b5907` 的 `whisper-bin-x64.zip`；模型取自 `ggerganov/whisper.cpp` 的 q5_1/q5_0 文件；安装器下载运行时与模型到自己的 `deps\whisper-cpp` / `models\whisper-cpp`，不覆盖电脑上的其他模型。
+- **实测边界**：运行时 zip 已真实下载并解压出 DLL/whisper-cli；模型下载在实测时因本机到 huggingface 网络超时未完成，所以“whisper.cpp 自动下载→真实中文成片听写”尚未端到端验证；适配器逻辑用假 CLI/离线测试覆盖。
 
 ### 本地听写引擎：谁能干活就用谁（v1.8）
 
@@ -83,11 +98,11 @@ Qwen 的 `auto` 设备策略：`DirectML+Vulkan → 仅 Vulkan 解码+CPU 编码
 
 | 引擎 | 怎么复用已有 | 没有时怎么办 | 能力 |
 |---|---|---|---|
-| **qwen3**（默认推荐） | 旧配置 / 安装目标 `deps\qwen` / 默认 `%LOCALAPPDATA%\video-hybrid\deps\qwen` / `VIDEO_HYBRID_QWEN_ROOT` 或 `VIDEO_HYBRID_QWEN_EXE` / `-QwenSourceDir`；exe + 6 个模型齐全就复用 | 安装器下载运行时 + 两个模型包约 2.3GB | 字级词块时间戳最细，完整档（真实全流程已验证） |
+| **qwen3**（已有同款就复用；不默认下载） | 旧配置 / 安装目标 `deps\qwen` / 默认 `%LOCALAPPDATA%\video-hybrid\deps\qwen` / `VIDEO_HYBRID_QWEN_ROOT` 或 `VIDEO_HYBRID_QWEN_EXE` / `-QwenSourceDir`；exe + 6 个模型齐全就复用 | 仅当显式 `-AsrPreset qwen3` 才下载运行时 + 两个模型包约 2.3GB | 字级词块时间戳最细，完整档（真实全流程已验证） |
 | **whisper.cpp** | PATH 有 `whisper-cli` / `whisper-cpp`，或 `VIDEO_HYBRID_WHISPER_CPP_BIN` 指 exe；`VIDEO_HYBRID_WHISPER_CPP_MODEL` 指 ggml/whisper `.bin`/`.gguf`；不指定时在 exe 旁 `models`、`%USERPROFILE%\.cache\whisper.cpp`、安装目录 `models\whisper-cpp` 找 | **不自动下载**；没有就尝试下一个引擎 | 有 token 时间戳 → 完整档；只有段级 → 自动降级（按句时间切分，切气口精度降低，结果 `wordTimestamps=false` 并告警） |
 | **faster-whisper**（Python 包） | PATH 有 `python` 且 `import faster_whisper` 成功，或用 `VIDEO_HYBRID_FASTER_WHISPER_PYTHON` 指定 venv 的 `python.exe`；本地 CTranslate2 模型（含 `model.bin`）用 `VIDEO_HYBRID_FASTER_WHISPER_MODEL` 指定，或自动扫 HF 缓存 `models--*faster-whisper*` / 安装目录 `models\faster-whisper` | **不 pip install、不联网下模型**；没有就尝试下一个/默认千问 | 通常 `word_timestamps=True`；缺失时降级并标记 |
 
-- **指定引擎**：`VIDEO_HYBRID_ASR_ENGINE=auto|qwen3|whisper-cpp|faster-whisper` 或 `config.json` 的 `asrEngine`；`auto` 按上表顺序选。安装器探测到已有可用引擎后会写进 `config.json`，**有 whisper.cpp/faster-whisper 可用时不再下载千问**。  
+- **指定引擎**：`VIDEO_HYBRID_ASR_ENGINE=auto|qwen3|whisper-cpp|faster-whisper` 或 `config.json` 的 `asrEngine`；`auto` 在已有引擎中按上表顺序选。安装器探测到已有可用引擎后会写进 `config.json`，**有 whisper.cpp/faster-whisper 可用时不再下载千问；没有现成引擎时按硬件推荐装 whisper.cpp**。  
 - **看本机有什么**：`node tools\video\asr\discover.mjs --json`（只读，不下载、不改任何东西）；`doctor` 改为检查「任一兼容引擎可用」，不再强制千问。  
 - **其他模型/通用大模型**：不在已适配列表里的（例如 Ollama 聊天大模型、其他格式语音模型）不能直接替代，需要另写适配器并验收时间戳与对齐质量；不会动也不会删已有模型。  
 - **适配状态说明**：qwen3 走通真实视频全流程；whisper.cpp 与 faster-whisper 有离线假 CLI/解析测试与安装器复用测试，**尚未在真实 Whisper 模型上做中文成片实测**（结果与边界写入 tests/README）。  

@@ -51,7 +51,7 @@ if (selectedEngine) {
   add('本地听写引擎', true, `${selectedEngine.label} · ${selectedEngine.capability || ''} · ${selectedEngine.detail || selectedEngine.exe || selectedEngine.model || ''}`.trim())
 } else {
   const details = discovery.engines.map((e) => `${e.id}: ${e.reason}`).join('；')
-  add('本地听写引擎', false, `没有可用引擎（请求=${discovery.requested}）${details}`, '重跑安装器准备默认 Qwen3-ASR（缺失才下载约 2.3GB），或配置已有的 whisper.cpp / faster-whisper 等已适配引擎；不会消耗 ChatCut 转录')
+  add('本地听写引擎', false, `没有可用引擎（请求=${discovery.requested}）${details}`, '重跑安装器：没有现成引擎时会按电脑配置推荐并准备轻量 whisper.cpp；也可配置已有 whisper.cpp / faster-whisper / 千问；不会消耗 ChatCut 转录')
 }
 if (selectedEngine?.id === 'qwen3') {
   add('听写设备策略', ['auto', 'gpu', 'cpu'].includes(selectedEngine.device), selectedEngine.device, 'VIDEO_HYBRID_QWEN_DEVICE 只能为 auto / gpu / cpu')

@@ -61,7 +61,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 | `checks[]` | 每项 `status`: `pass` 通过 / `warn` 偏紧或仅试验 / `fail` 硬伤 / `installable` 安装器可自动准备 / `prerequisite` 需用户自行安装 / `info` 仅提示（不算问题；没有检测到常见 Agent 配置目录时出现） |
 | `blockers[]` | 不满足的硬条件 |
 | `prerequisitesMissing[]` | 缺 ChatCut Desktop 等前置条件；**DSH 不在必需项里** |
-| `installable[]` | 安装器会自动准备的东西（仅缺的：Node / ffmpeg / 本地听写引擎；默认推荐千问约 2.3GB，已有可用兼容听写引擎/模型时可免下载） |
+| `installable[]` | 安装器会自动准备的东西（仅缺的：Node / ffmpeg / 本地听写引擎；v1.9 起没有现成引擎时按电脑内存/核数推荐轻量 whisper.cpp，不再默认下千问 2.3GB） |
+| `modelRecommendation` | 无现成听写引擎时的硬件推荐：`tier`/`preset`（base/small/large-v3-turbo）、`downloadMB`、`modelUrl`、`reason`、`alternatives`；已有引擎时不需下载 |
 | `agentsDetected[]` | 仅顺带报告本机检测到哪些 Agent（DSH / Codex / Claude Code / WorkBuddy）；一个都没有也不影响硬件判定 |
 | `checks[]` 中 `node/ffmpeg/asr` | 已有可用 Node 22+ / 带 libass 的 ffmpeg+ffprobe / 任一兼容本地听写引擎（千问、whisper.cpp、faster-whisper，及各自模型）→ 状态 `pass`，安装器会复用不重下；缺少引擎才标 `installable` 要下载默认千问 |
 | `existingEngines[]` | 适配层探测到的本地引擎清单：`qwen3`、`whisper-cpp`、`faster-whisper`，含 `available` 与原因；不一定只有千问 |
@@ -74,13 +75,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-machine.ps1 
 
 1. **结论**：能装 / 勉强能试 / 不适合装（引用 `verdict`）。
 2. **为什么**：硬件几项（OS、CPU、内存、硬盘空余、显卡）；缺的硬条件放前面。
-3. **还缺什么**：缺 ChatCut Desktop 就先安装或登录一次；缺 Node/ffmpeg 或“没有任何可用的本地听写引擎”时说安装器会自动准备（默认千问约 2.3GB 下载）。如果已有可用 whisper.cpp / faster-whisper / 同款千问，则说可复用不重下。没有 DSH **不是**问题；用户用 Codex、Claude Code、WorkBuddy、其他能跑本机 PowerShell 的 Agent 都行。
+3. **还缺什么**：缺 ChatCut Desktop 就先安装或登录一次；缺 Node/ffmpeg 或“没有任何可用的本地听写引擎”时说安装器会自动准备；没有现成引擎时，把 `modelRecommendation` 用大白话转告：按这台电脑内存/核数推荐哪一个轻量 whisper.cpp 档（base≈57MB / small≈181MB / large-v3-turbo≈547MB），而不是默认下千问 2.3GB；也可由用户显式选 `-AsrPreset qwen3`。如果已有可用 whisper.cpp / faster-whisper / 同款千问，则说可复用不重下。没有 DSH **不是**问题；用户用 Codex、Claude Code、WorkBuddy、其他能跑本机 PowerShell 的 Agent 都行。
 4. **下一步**：只有 `readyToInstall: true`（硬件可装且 ChatCut 就绪）才告诉用户可运行仓库里的安装器；ChatCut 缺失时先按第 1.5 步让用户装好 ChatCut，不要建议安装；硬件不够也先停：  
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File "<仓库目录>\scripts\install.ps1"
    ```
    但**先只报告，不要擅自安装**——等用户明确说“装”再做。
-5. **已有依赖不重下**：系统已有 Node 22+ / 带 libass 的 ffmpeg+ffprobe 会复用；本地听写引擎 v1.8 支持三个适配器：Qwen3-ASR（已有完整运行时+6 模型）、whisper.cpp（已有 `whisper-cli/whisper-cpp` + ggml/whisper 模型，可用 `VIDEO_HYBRID_WHISPER_CPP_BIN/MODEL` 指定）、faster-whisper（已有 Python 包 + 本地 `model.bin`，可用 `VIDEO_HYBRID_FASTER_WHISPER_PYTHON/MODEL`）。有任何一个可用就复用，不强制下千问。其他未适配模型（FunASR 等）不能直接当兼容模型用；缺全部兼容引擎才下默认约 2.3GB。  
+5. **已有依赖不重下**：系统已有 Node 22+ / 带 libass 的 ffmpeg+ffprobe 会复用；本地听写引擎 v1.8 支持三个适配器：Qwen3-ASR（已有完整运行时+6 模型）、whisper.cpp（已有 `whisper-cli/whisper-cpp` + ggml/whisper 模型，可用 `VIDEO_HYBRID_WHISPER_CPP_BIN/MODEL` 指定）、faster-whisper（已有 Python 包 + 本地 `model.bin`，可用 `VIDEO_HYBRID_FASTER_WHISPER_PYTHON/MODEL`）。有任何一个可用就复用，不下新模型。一个都没有时，安装器按 `modelRecommendation` 推荐档下载轻量 whisper.cpp（57–547MB）；只有显式 `-AsrPreset qwen3` 才下千问约2.3GB。其他未适配模型（FunASR 等）不能直接当兼容模型用。  
 6. **边界提醒**：预检只能判断硬件/软件条件；ChatCut 登录、显卡加速是否真正有效、真实听写效果，要装完运行 `doctor.mjs` 并做一次小样听写确认。
 
 ## 如果用户随后让你安装

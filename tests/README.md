@@ -1,5 +1,11 @@
 # 测试记录与维护者回归
 
+## v1.9.0 无现成引擎时按硬件推荐轻量模型（2026-12-22）
+
+37. **不再默认推荐/下载千问**：`check-machine.ps1` 新增 `modelRecommendation`（tier/preset/model/downloadMB/modelUrl/runtimeUrl/reason/alternatives）：低配 base q5_1≈57MB；≥16GB 且≥6核 small q5_1≈181MB；≥32GB 且≥12核 large-v3-turbo q5_0≈547MB；运行时 whisper.cpp 官方 win-x64 zip b5907≈9MB。完整预检本机（RAM 63.9GB/22核）实测输出 `performance / large-v3-turbo / 547MB` 与推荐理由；`checks.asr` 安装提示改为推荐 whisper.cpp，不再说默认千问2.3GB。已有任一引擎仍直接复用。  
+38. **安装器 `-AsrPreset auto|base|small|large-v3-turbo|qwen3`**：无现成引擎时 auto 使用 precheck 推荐档，下载 whisper.cpp 运行时解压到 `deps\whisper-cpp\bin`，模型下载到 `models\whisper-cpp`，写 `asrEngine=whisper-cpp`、bin/model；显式 `-AsrPreset qwen3` 才走原千问下载；已有引擎仍优先复用。  
+39. **实测进度与边界**：隔离安装 `-AsrPreset base` 时，curl 成功下载并解压 whisper.cpp 运行时 zip（`deps\whisper-cpp\bin` 出现多个 ggml DLL 与 CLI，说明 runtime URL/解压/查找逻辑有效）；但随后 huggingface 模型下载在该测试时段网络超时（curl 28），安装器按预期 exit1 报下载失败并保留可续传 `.part`；清理了临时目录。**未完成真实模型下载→自动体检→真实 Whisper 中文听写端到端验证**；whisper.cpp/faster-whisper 适配器与安装配置仍由离线假 CLI/注入引擎测试覆盖；真实用户首次使用时需网络可达 GitHub/HuggingFace，并人工核对 Whisper 中文成片质量。  
+
 ## v1.8.0 本地听写引擎解耦：不绑定千问，谁能在本地干活就用谁（2026-12-22）
 
 31. **架构**：新增 `tools/video/asr/`：`discover.mjs`（只读盘点已有千问 / whisper.cpp / faster-whisper 及模型，按优先级选）、`contract.mjs`（统一输出+校验+段级降级分块）、`index.mjs`（唯一入口，无引擎直接报错，不退回 ChatCut 转录）、`qwen3.mjs`、`whisper-cpp.mjs`、`faster-whisper.mjs`+`faster_whisper_worker.py`。`jianqi.mjs` 改走统一入口并新增 `--engine`；`cuts.json/asr.json` 记录 `asrProvider/asrCapabilities/asrEngine`。`doctor.mjs` 改为检查任一兼容引擎（检查项现为 14），不再强制千问；`check-machine.ps1` 输出 `checks.asr` 与 `existingEngines`。  
