@@ -10,6 +10,15 @@
 25. **隔离安装验证**：临时工作区预置旧 `新手完整样式流程.md`（含“我原来的流程笔记/keep me”），安装 v1.6.0 exit 0、`doctor` 全过；旧流程卡备份 1 份、新卡写入 5,802 字节；技能为 `版本 1.6.0`、含 ASCII 进度条/默认只停两次；`AGENTS.md` 与 `CLAUDE.md` 均含“默认交互流程”；所有生成物占位符 0 残留。  
 26. **同步核对**：仓库本地 commit、GitHub main、release tag、raw VERSION、安装后的技能版本、工作区规则/流程卡与 live 工具的同步差异见下节；未能同步的历史本地 live 脚本会在交付汇报中如实列出，不把仓库与旧 live 混为完全一致。  
 
+### v1.6.0 同步核对记录
+
+- **GitHub ↔ 源码仓库**：`main` / `v1.6.0` 均指向 `bb1f7b3`，本地干净；raw `VERSION=1.6.0`，raw 模板 5,802 字节，release 已发布。  
+- **GitHub → 本机 live 行为层（已同步）**：live `SKILL.md` 升至 `2026-12-22a` 并写入默认流程/进度条/两次停点；live 工作区 `AGENTS.md` 含“默认交互流程”，环境里的 ChatCut 版本更新为 0.12.27；`新手完整样式流程.md` 与仓库模板逐字节一致；live 桌面镜像已用 `sop-sync --log/--basis` 重新同步。  
+- **工具层逐文件哈希**：与公共仓库一致——`chatcut-mcp.mjs`、`chatcut-compat.mjs`、`chatcut-compat.json`、`chatcut-paginate.mjs`、`script.mjs`、`takes.mjs`；live 独有内部维护工具 `handoff.mjs`、`sop-sync.mjs`、`sop-card.template.html`；公共独有便携层 `runtime-config.mjs`、`qwen-video-asr.mjs`。  
+- **仍是两套部署，不冒充逐字节相同**：公共仓库面向任何 Windows 机器，`runtime-config`/Node 听写适配/安装器/doctor 15 项/下载工具是通用版；live 是早期定制版，`hybrid.mjs`、`jianqi.mjs`、`chatcut-bridge.mjs`（路径/DSH 专属文案差异）、`render-final.mjs`、`delivery.mjs`、`doctor.mjs`、`audio-edit.mjs` 使用本机固定路径与 Python 听写管线。已统一的是新手流程、规则、文档与 ChatCut 关键适配。  
+- **本机独立遗留项**：live `sop-sync --check` 报的 `dbs技能地图` 不一致（技能池 40、地图 38，缺 `dbs-speed-up`/`dbs-video-info-overlay`）是另一个技能库的既有账目问题，与 video-hybrid 上传无关，未借此扩大改动。  
+- **不会上传 GitHub 的私有资产**：个人原片、成片、工作目录、文稿、`D:\ChatCut-backup-*`、MCP 凭据、本机个人配置与含私有路径的备份均不进入公共仓库。  
+
 ## v1.5.0 真实素材全流程验收（2026-12-22，ChatCut 0.12.27）
 
 20. **真实素材**：`G:\.【自媒体】\视频原素材\001你永远不可能准备好一切.mp4`（371.909s，1088×1920，29.97fps，H.264/AAC mono，583,415,896 字节）。这不是双机位，是单路真人竖屏口播；用它重走完整主流程，不沿用旧 `mv_20261220001445` 的本地粗剪产物。  
